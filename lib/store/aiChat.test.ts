@@ -90,3 +90,17 @@ it("keeps an old pinned conversation when new chats reach the history limit", as
   expect(useAppStore.getState().conversations.some((c) => c.id === "c19" && c.isPinned)).toBe(true);
   expect(useAppStore.getState().conversations.some((c) => c.id === "c18")).toBe(false);
 });
+
+
+it("stores the request ID on both messages after a failure", async () => {
+  search.mockImplementation((_m, _h, _p, _signal, _progress, _targets, link) => {
+    expect(link.conversationId).toBe(useAppStore.getState().activeConversationId);
+    expect(link.messageId).toBe(useAppStore.getState().conversations[0].messages[0].id);
+    link.onRequestId("req-linked");
+    throw Object.assign(new Error("검색 실패"), { requestId: "req-linked" });
+  });
+  await useAppStore.getState().sendMessage("추천");
+  const messages = useAppStore.getState().conversations[0].messages;
+  expect(messages.map((m) => m.requestId)).toEqual(["req-linked", "req-linked"]);
+  expect(messages[1].text).toBe("검색 실패");
+});

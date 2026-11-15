@@ -24,14 +24,15 @@ const searchErrors: Record<string, { message: string; retryable: boolean }> = {
 };
 
 export class AISearchError extends Error {
-  constructor(message: string, public readonly code: string, public readonly retryable: boolean) {
+  constructor(message: string, public readonly code: string, public readonly retryable: boolean, public readonly requestId?: string) {
     super(message);
     this.name = "AISearchError";
   }
 }
 
 export async function searchAI(message: string, messages: ChatMessage[], profile: UserProfile | null,
-  signal: AbortSignal, onProgress?: (stage: SearchStage) => void, targetIds?: string[]): Promise<AISearchResult> {
+  signal: AbortSignal, onProgress?: (stage: SearchStage) => void, targetIds?: string[],
+  link?: { conversationId: string; messageId: string; onRequestId?: (id: string) => void }): Promise<AISearchResult> {
   const previous = messages.filter((m) => m.role === "assistant" && m.aiResult?.results.length).at(-1)?.aiResult;
   const regions: Record<string, string> = { 서울: "SEOUL", 부산: "BUSAN", 대구: "DAEGU", 인천: "INCHEON",
     광주: "GWANGJU", 대전: "DAEJEON", 울산: "ULSAN", 세종: "SEJONG", 경기: "GYEONGGI", 강원: "GANGWON",
@@ -41,7 +42,7 @@ export async function searchAI(message: string, messages: ChatMessage[], profile
   if (preferences) history.unshift({ role: "user", text: preferences });
   const response = await fetch("/api/ai/search", {
     method: "POST", headers: { "Content-Type": "application/json", Accept: "text/event-stream" }, signal,
-    body: JSON.stringify({ message, history,
+    body: JSON.stringify({ message, history, conversation_id: link?.conversationId, message_id: link?.messageId,
       previous_result_ids: targetIds ?? previous?.results.map((r) => r.detail_id) ?? [],
       profile: profile?.accountProfile ? accountSearchProfile(profile) : profile ? { age: profile.age, region: regions[profile.region],
         education: profile.educationStatus, employment: profile.employmentStatus, income: profile.incomePercentile } : null }),
@@ -52,10 +53,14 @@ export async function searchAI(message: string, messages: ChatMessage[], profile
     const known = searchErrors[code];
     throw new AISearchError(known?.message ?? (typeof body?.detail === "string" ? body.detail
       : response.status === 429 ? "현재 검색 요청이 많습니다" : "AI 검색 요청에 실패했습니다."),
-      code, known?.retryable ?? true);
+      code, known?.retryable ?? true, body?.details?.request_id ?? body?.correlationId);
   }
-  if (!response.headers.get("content-type")?.includes("text/event-stream")) return response.json();
-  return readSearchStream(response, onProgress);
+  if (!response.headers.get("content-type")?.includes("text/event-stream")) {
+    const result = await response.json();
+    if (typeof result.request_id === "string") link?.onRequestId?.(result.request_id);
+    return result;
+  }
+  return readSearchStream(response, onProgress, link?.onRequestId);
 
 }
 
@@ -69,11 +74,12 @@ export const searchStages = {
 } as const;
 export type SearchStage = keyof typeof searchStages;
 
-export async function readSearchStream(response: Response, onProgress?: (stage: SearchStage) => void): Promise<AISearchResult> {
+export async function readSearchStream(response: Response, onProgress?: (stage: SearchStage) => void, onRequestId?: (id: string) => void): Promise<AISearchResult> {
   const reader = response.body?.getReader();
   if (!reader) throw new AISearchError("검색 연결이 끊어졌습니다. 다시 시도해주세요.", "STREAM_INTERRUPTED", true);
   const decoder = new TextDecoder();
   let buffer = "";
+  let requestId: string | undefined;
   try {
     while (true) {
       const { done, value } = await reader.read();
@@ -88,16 +94,24 @@ export async function readSearchStream(response: Response, onProgress?: (stage: 
         const data = lines.filter((line) => line.startsWith("data:")).map((line) => line.slice(5).trimStart()).join("\n");
         if (!data) continue;
         const payload = JSON.parse(data);
+        if (typeof payload.request_id === "string") {
+          requestId = payload.request_id;
+          onRequestId?.(payload.request_id);
+        }
         if (event === "progress" && typeof payload.stage === "string" && Object.hasOwn(searchStages, payload.stage))
           onProgress?.(payload.stage as SearchStage);
         if (event === "error") {
           const known = searchErrors[payload.code];
-          throw new AISearchError(known?.message ?? payload.detail ?? "검색에 실패했습니다.", payload.code ?? "INTERNAL_ERROR", known?.retryable ?? true);
+          throw new AISearchError(known?.message ?? payload.detail ?? "검색에 실패했습니다.", payload.code ?? "INTERNAL_ERROR", known?.retryable ?? true, requestId);
         }
         if (event === "result") return payload as AISearchResult;
       }
     }
     throw new AISearchError("검색 연결이 끊어졌습니다. 다시 시도해주세요.", "STREAM_INTERRUPTED", true);
+  } catch (error) {
+    if (error instanceof AISearchError)
+      throw new AISearchError(error.message, error.code, error.retryable, error.requestId ?? requestId);
+    throw new AISearchError("검색 연결이 끊어졌습니다. 다시 시도해주세요.", "STREAM_INTERRUPTED", true, requestId);
   } finally {
     await reader.cancel().catch(() => {});
     reader.releaseLock();

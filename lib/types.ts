@@ -238,6 +238,7 @@ export interface SearchResultItem {
 export interface ChatMessage {
   isPinned?: boolean;
   aiResult?: AISearchResult;
+  requestId?: string;
   error?: boolean;
   errorCode?: string;
   retryable?: boolean;

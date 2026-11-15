@@ -69,3 +69,19 @@ it.each([
   vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(body, { headers: { "Content-Type": "text/event-stream" } })));
   await expect(searchAI("추천", [], null, new AbortController().signal)).rejects.toThrow(expected);
 });
+
+
+it("links requests to messages and retains the server ID when a stream is interrupted", async () => {
+  const fetcher = vi.fn().mockResolvedValue(new Response('event: progress\ndata: {"stage":"searching","request_id":"req-1"}\n\n', { headers: { "Content-Type": "text/event-stream" } }));
+  vi.stubGlobal("fetch", fetcher);
+  const onRequestId = vi.fn();
+  await expect(searchAI("추천", [], null, new AbortController().signal, undefined, undefined,
+    { conversationId: "chat-1", messageId: "msg-1", onRequestId })).rejects.toMatchObject({ requestId: "req-1", code: "STREAM_INTERRUPTED" });
+  expect(JSON.parse(fetcher.mock.calls[0][1].body)).toMatchObject({ conversation_id: "chat-1", message_id: "msg-1" });
+  expect(onRequestId).toHaveBeenCalledWith("req-1");
+});
+
+it("retains the request ID for JSON errors", async () => {
+  vi.stubGlobal("fetch", vi.fn().mockResolvedValue(Response.json({ code: "AI_SEARCH_BUSY", details: { request_id: "req-json" } }, { status: 429 })));
+  await expect(searchAI("추천", [], null, new AbortController().signal)).rejects.toMatchObject({ requestId: "req-json" });
+});

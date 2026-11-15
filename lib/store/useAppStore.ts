@@ -147,17 +147,23 @@ export const useAppStore = create<AppState>()(
           conversations: [{ ...conversation, messages: [...previous, userMsg], updatedAt: now },
             ...s.conversations.filter((c) => c.id !== id)].sort((a, b) => Number(Boolean(b.isPinned)) - Number(Boolean(a.isPinned)) || b.updatedAt.localeCompare(a.updatedAt)).slice(0, MAX_CONVERSATIONS) }));
         let assistant: ChatMessage;
+        let requestId: string | undefined;
         try {
           const result = await searchAI(trimmed, previous, state.profile, controller.signal, (stage) => {
             if (controller.signal.aborted || get().pendingChats[id] !== controller) return;
             set((s) => ({ pendingProgress: { ...s.pendingProgress,
               [id]: [...(s.pendingProgress[id] ?? []).filter((value) => value !== stage), stage] } }));
-          }, targets);
+          }, targets, { conversationId: id, messageId: userMsg.id, onRequestId: (value) => {
+            requestId = value;
+            set((s) => ({ conversations: s.conversations.map((c) => c.id === id
+              ? { ...c, messages: c.messages.map((m) => m.id === userMsg.id ? { ...m, requestId: value } : m) } : c) }));
+          } });
           if (controller.signal.aborted) throw new Error("cancelled");
           assistant = { id: crypto.randomUUID(), role: "assistant", text: result.answer,
-            aiResult: result, resultIds: result.results.map((r) => r.detail_id), createdAt: new Date().toISOString() };
+            requestId: result.request_id, aiResult: result, resultIds: result.results.map((r) => r.detail_id), createdAt: new Date().toISOString() };
         } catch (error) {
-          assistant = { id: crypto.randomUUID(), role: "assistant", error: true,
+          if (error instanceof Error && "requestId" in error && typeof error.requestId === "string") requestId = error.requestId;
+          assistant = { id: crypto.randomUUID(), role: "assistant", error: true, requestId,
             errorCode: error instanceof Error && "code" in error && typeof error.code === "string" ? error.code : undefined,
             retryable: controller.signal.aborted || !(error instanceof Error && "retryable" in error && error.retryable === false),
             text: controller.signal.aborted ? "검색을 취소했습니다." : error instanceof Error ? error.message : "검색에 실패했습니다.",
@@ -167,7 +173,7 @@ export const useAppStore = create<AppState>()(
           const pendingChats = { ...s.pendingChats }; delete pendingChats[id];
           const pendingProgress = { ...s.pendingProgress }; delete pendingProgress[id];
           return { pendingChats, pendingProgress, conversations: s.conversations.map((c) => c.id === id
-            ? { ...c, messages: [...c.messages, assistant], updatedAt: assistant.createdAt } : c) };
+            ? { ...c, messages: [...c.messages.map((m) => m.id === userMsg.id ? { ...m, requestId: assistant.requestId ?? requestId } : m), assistant], updatedAt: assistant.createdAt } : c) };
         });
       },
 
