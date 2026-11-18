@@ -10,8 +10,9 @@ let operations = new AbortController();
 let epoch = 0;
 let unsubscribe: (() => void) | null = null;
 let timer: ReturnType<typeof setTimeout> | undefined;
+let stopSync: (() => void) | null = null;
 function clear() {
-  epoch++; operations.abort(); operations = new AbortController(); retry = null; unsubscribe?.(); unsubscribe = null; clearTimeout(timer);
+  epoch++; stopSync?.(); stopSync = null; operations.abort(); operations = new AbortController(); retry = null; unsubscribe?.(); unsubscribe = null; clearTimeout(timer);
   for (const controller of Object.values(useAppStore.getState().pendingChats)) controller.abort();
   useAppStore.setState({ profile: null, savedIds: [], applyPlanIds: [], compareIds: [], conversations: [], activeConversationId: null, pendingChats: {}, pendingProgress: {}, accountId: null, workspaceStatus: "idle", workspaceError: null });
 }
@@ -23,6 +24,20 @@ function snapshot(): WorkspaceData {
 export async function connectWorkspace(account: Account) {
   clear(); const current = epoch; const signal = operations.signal;
   useAppStore.setState({ accountId: account.account_id, workspaceStatus: "loading" });
+  let channel: BroadcastChannel | null = null;
+  let refresh: (() => Promise<void>) | null = null;
+  let refreshPending = false;
+  const requestRefresh = () => { refreshPending = true; void refresh?.(); };
+  if (typeof window !== "undefined") {
+    try {
+      channel = new BroadcastChannel("opfinde-workspace-sync");
+      channel.onmessage = ({ data }) => {
+        if (data?.type === "workspace-updated" && data.accountId === account.account_id) requestRefresh();
+      };
+    } catch { /* Focus refresh also works when BroadcastChannel is unavailable. */ }
+    window.addEventListener("focus", requestRefresh);
+    stopSync = () => { channel?.close(); window.removeEventListener("focus", requestRefresh); };
+  }
   try {
     const [profile, response] = await Promise.all([getProfile(), accountRequest("/accounts/me/workspace", { signal })]);
     const workspace: Workspace = await response.json();
@@ -31,6 +46,46 @@ export async function connectWorkspace(account: Account) {
     let acknowledged = JSON.stringify(workspace.data);
     let writing = false;
     let failed = false;
+    let refreshing = false;
+    let applyingRemote = false;
+    let editVersion = 0;
+    const canRefresh = () => current === epoch && !writing && !failed
+      && Object.keys(useAppStore.getState().pendingChats).length === 0
+      && JSON.stringify(snapshot()) === acknowledged;
+    refresh = async () => {
+      if (!refreshPending || refreshing || !canRefresh()) return;
+      refreshing = true;
+      refreshPending = false;
+      const startedAt = editVersion;
+      const startedRevision = revision;
+      let succeeded = false;
+      try {
+        const response = await accountRequest("/accounts/me/workspace", { signal });
+        const latest: Workspace = await response.json();
+        if (!canRefresh() || startedAt !== editVersion || startedRevision !== revision) {
+          refreshPending = true;
+          return;
+        }
+        if (latest.revision < revision) return;
+        revision = latest.revision;
+        acknowledged = JSON.stringify(latest.data);
+        applyingRemote = true;
+        try {
+          const activeId = useAppStore.getState().activeConversationId;
+          useAppStore.setState({ ...latest.data,
+            activeConversationId: latest.data.conversations.some(c => c.id === activeId) ? activeId : null,
+            workspaceStatus: "ready", workspaceError: null });
+        } finally { applyingRemote = false; }
+        void useAppStore.getState().loadCrawledOpportunities(true);
+        succeeded = true;
+      } catch {
+        // Keep the visible data; retry on the next notification/focus or successful save.
+        refreshPending = true;
+      } finally {
+        refreshing = false;
+        if (succeeded && refreshPending) void refresh?.();
+      }
+    };
     useAppStore.setState({ ...workspace.data, profile: projectProfile(profile, account), workspaceStatus: "ready" });
     void useAppStore.getState().loadCrawledOpportunities(true);
     async function flush() {
@@ -43,6 +98,8 @@ export async function connectWorkspace(account: Account) {
         const saved: Workspace = await response.json();
         if (current !== epoch) return;
         revision = saved.revision; acknowledged = encoded;
+        try { channel?.postMessage({ type: "workspace-updated", accountId: account.account_id }); }
+        catch { /* A notification failure must not turn a successful save into an error. */ }
         useAppStore.setState({ workspaceStatus: "ready", workspaceError: null });
       } catch (error) {
         if (current !== epoch) return;
@@ -51,16 +108,21 @@ export async function connectWorkspace(account: Account) {
         useAppStore.setState({ workspaceStatus: "error", workspaceError: conflict ? "다른 화면에서 변경되었습니다. 다시 불러온 뒤 수정해주세요." : "변경 내용을 서버에 저장하지 못했습니다. 이 화면을 닫지 말고 다시 시도해주세요." });
       } finally {
         writing = false;
-        if (!failed && current === epoch && acknowledged !== JSON.stringify(snapshot())) void flush();
+        if (!failed && current === epoch) {
+          if (acknowledged !== JSON.stringify(snapshot())) void flush();
+          else void refresh?.();
+        }
       }
     }
     retry = async () => { failed = false; await flush(); };
     unsubscribe = useAppStore.subscribe((state, previous) => {
+      if (applyingRemote) return;
       if (state.savedIds === previous.savedIds && state.applyPlanIds === previous.applyPlanIds && state.conversations === previous.conversations) return;
+      editVersion++;
       if (!failed) useAppStore.setState({ workspaceStatus: "saving" });
       clearTimeout(timer); timer = setTimeout(() => void flush(), 250);
     });
-    // Warn before navigating away while writes are pending; no silent background loss.
+    void refresh();
   } catch {
     if (current === epoch) useAppStore.setState({ workspaceStatus: "error", workspaceError: "개인 정보를 불러오지 못했습니다. 다시 연결해주세요." });
   }
