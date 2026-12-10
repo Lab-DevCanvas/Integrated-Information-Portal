@@ -177,6 +177,7 @@ export interface Opportunity {
   teamRequired: boolean;
   portfolioValue: 1 | 2 | 3 | 4 | 5;
   refUrl?: string;
+  applicationUrl?: string;
   viewCount?: number;
   createdAt: string;
 }

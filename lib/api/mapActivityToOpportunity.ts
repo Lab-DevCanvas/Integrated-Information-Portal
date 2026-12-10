@@ -38,6 +38,19 @@ function resolveTaxonomy(activity: ActivityDTO): Taxonomy {
 
 const SUMMARY_MAX_LENGTH = 140;
 
+function applicationUrl(value: string | null | undefined): string | undefined {
+  if (!value?.trim()) return undefined;
+  const trimmed = value.trim();
+  try {
+    const url = new URL(trimmed);
+    return ["http:", "https:"].includes(url.protocol) && !url.username && !url.password
+      ? trimmed
+      : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 export function mapActivityToOpportunity(activity: ActivityDTO): Opportunity {
   const taxonomy = resolveTaxonomy(activity);
   const isAlwaysOpen = activity.period_status === "always_open";
@@ -77,6 +90,7 @@ export function mapActivityToOpportunity(activity: ActivityDTO): Opportunity {
     // PLACEHOLDER — team requirement is not crawled.
     teamRequired: false,
     refUrl: activity.detail_url && /^https?:\/\//i.test(activity.detail_url) ? activity.detail_url : undefined,
+    applicationUrl: applicationUrl(activity.application_url),
     createdAt: activity.first_collected_at,
   };
 }

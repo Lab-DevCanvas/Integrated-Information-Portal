@@ -40,6 +40,7 @@ export interface ActivityDTO {
   source_native_id: string;
   category: string;
   detail_url: string | null;
+  application_url?: string | null;
   summary: string | null;
   period_status: string;
   period_start: string | null;

@@ -35,6 +35,11 @@ CRAWLING_API_URL=http://localhost:8000
 
 경쟁률·포트폴리오·경력·팀 여부의 고정값은 기존 로컬 모델 호환용이다. 기존 상세 UI의 점수·분석 영역은 이 로컬 모델을 사용하며, 정식 백엔드 분석 결과가 아니다. 프론트 카테고리는 서버와 동일하게 공모전(contest)·대외활동(activity)·채용(job)·정부정책(government-policy) 4종을 사용한다. 중복되는 유형 필터는 제거했으며 카테고리는 복수 선택할 수 있다. 검색 파서·점수 모델은 로컬 기능이며 정식 백엔드 자격/매칭/Agent로 취급하지 않는다.
 
+상세 화면은 HTTP(S) 주소인 `application_url`을 `Opportunity.applicationUrl`로 매핑해
+**홈페이지 지원** 버튼을 표시한다. 값이 없거나 유효하지 않으면 버튼을 표시하지 않는다.
+모바일에서는 제목 아래, 데스크톱에서는 오른쪽 액션 영역에 표시하며 새 탭으로 연다.
+기존 원문 공고 링크와 지원 계획 버튼은 각각 별도로 유지한다.
+
 ## 검증
 
 `npm test`, `npm run lint`, `npx tsc --noEmit`, `npm run build -- --webpack`.

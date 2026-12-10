@@ -64,6 +64,22 @@ function SectionEyebrow({ index, label }: { index: string; label: string }) {
   );
 }
 
+function HomepageApplyLink({ url, className = "" }: { url?: string; className?: string }) {
+  if (!url) return null;
+  return (
+    <a
+      href={url}
+      target="_blank"
+      rel="noopener noreferrer"
+      aria-label="홈페이지 지원 (새 탭)"
+      className={`items-center justify-center gap-2 rounded-xl bg-indigo-600 px-4 py-3 text-sm font-semibold text-white transition-colors hover:bg-indigo-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 dark:bg-indigo-500 dark:hover:bg-indigo-400 dark:focus-visible:outline-indigo-400 ${className}`}
+    >
+      홈페이지 지원
+      <ExternalLink className="h-4 w-4" aria-hidden="true" />
+    </a>
+  );
+}
+
 export function OpportunityDetail({
   opportunity,
 }: {
@@ -179,6 +195,11 @@ export function OpportunityDetail({
             <p className="mt-2 text-sm text-slate-500 dark:text-slate-400">
               {opportunity.summary}
             </p>
+
+            <HomepageApplyLink
+              url={opportunity.applicationUrl}
+              className="mt-4 inline-flex w-full lg:hidden"
+            />
 
             <div className="mt-3 flex flex-wrap gap-2">
               {opportunity.tags.map((tag) => (
@@ -511,6 +532,10 @@ export function OpportunityDetail({
               <div className="my-4 border-t border-slate-100 dark:border-slate-800" />
 
               <div className="space-y-2">
+                <HomepageApplyLink
+                  url={opportunity.applicationUrl}
+                  className="hidden w-full lg:inline-flex"
+                />
                 <button
                   type="button"
                   onClick={() => toggleSaved(opportunity.id)}

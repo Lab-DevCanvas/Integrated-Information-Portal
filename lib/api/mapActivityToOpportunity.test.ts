@@ -37,6 +37,21 @@ describe("mapActivityToOpportunity", () => {
     expect(opp.refUrl).toBe("https://example.com/detail");
   });
 
+  it("keeps the homepage application destination separate from the original posting", () => {
+    const opp = mapActivityToOpportunity(makeActivity({
+      application_url: " https://dbgroup.recruiter.co.kr ",
+    }));
+    expect(opp.applicationUrl).toBe("https://dbgroup.recruiter.co.kr");
+    expect(opp.refUrl).toBe("https://example.com/detail");
+  });
+
+  it.each([undefined, null, "", "   ", "/apply", "javascript:alert(1)", "https://", "https://user:pass@example.com"])(
+    "omits unavailable or invalid application URLs: %s",
+    (application_url) => {
+      expect(mapActivityToOpportunity(makeActivity({ application_url })).applicationUrl).toBeUndefined();
+    },
+  );
+
   it("maps organizer from a known source slug to its Korean label", () => {
     expect(mapActivityToOpportunity(makeActivity({ source: "linkareer" })).organizer).toBe("링커리어");
     expect(mapActivityToOpportunity(makeActivity({ source: "saramin" })).organizer).toBe("사람인");
