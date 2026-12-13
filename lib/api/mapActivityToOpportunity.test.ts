@@ -132,3 +132,23 @@ describe("mapActivityToOpportunity", () => {
     expect(opp.refUrl).toBeUndefined();
   });
 });
+
+
+describe("collected source content", () => {
+  it("preserves display facts without turning them into eligibility decisions", () => {
+    const opp = mapActivityToOpportunity(makeActivity({ collected_content: {
+      description: "실제 공고 본문",
+      facts: [{ key: "experience", label: "경력", value: "신입·경력" }],
+    } }));
+    expect(opp.description).toBe("실제 공고 본문");
+    expect(opp.collectedContent?.facts[0].value).toBe("신입·경력");
+    expect(opp.eligibility).toEqual({});
+    expect(opp.region).toEqual([]);
+  });
+
+  it("keeps old API responses compatible", () => {
+    const opp = mapActivityToOpportunity(makeActivity());
+    expect(opp.collectedContent).toBeUndefined();
+    expect(opp.description).toBe("테스트 요약입니다.");
+  });
+});

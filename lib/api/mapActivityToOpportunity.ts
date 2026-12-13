@@ -69,7 +69,11 @@ export function mapActivityToOpportunity(activity: ActivityDTO): Opportunity {
     subCategoryId: taxonomy.subCategoryId,
     summary:
       summaryText.length > SUMMARY_MAX_LENGTH ? `${summaryText.slice(0, SUMMARY_MAX_LENGTH)}…` : summaryText,
-    description: summaryText,
+    description: activity.collected_content?.description?.trim() || summaryText,
+    collectedContent: activity.collected_content ? {
+      description: activity.collected_content.description?.trim() || undefined,
+      facts: activity.collected_content.facts,
+    } : undefined,
     // No structured region is provided by the backend.
     region: [],
     applyStartDate: activity.period_start ?? "",

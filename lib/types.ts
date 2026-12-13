@@ -178,6 +178,10 @@ export interface Opportunity {
   portfolioValue: 1 | 2 | 3 | 4 | 5;
   refUrl?: string;
   applicationUrl?: string;
+  collectedContent?: {
+    description?: string;
+    facts: { key: string; label: string; value: string }[];
+  };
   viewCount?: number;
   createdAt: string;
 }

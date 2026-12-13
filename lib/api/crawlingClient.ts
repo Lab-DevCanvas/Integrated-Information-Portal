@@ -41,6 +41,10 @@ export interface ActivityDTO {
   category: string;
   detail_url: string | null;
   application_url?: string | null;
+  collected_content?: {
+    description: string | null;
+    facts: { key: string; label: string; value: string }[];
+  } | null;
   summary: string | null;
   period_status: string;
   period_start: string | null;

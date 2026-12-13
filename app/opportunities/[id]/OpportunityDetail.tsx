@@ -341,7 +341,7 @@ export function OpportunityDetail({
                     지역
                   </dt>
                   <dd className="mt-0.5 text-sm font-semibold text-slate-800 dark:text-slate-200">
-                    {opportunity.region.join(" · ") || "원문 확인 필요"}
+                    {opportunity.collectedContent?.facts.find((fact) => ["location", "regions", "region"].includes(fact.key))?.value || opportunity.region.join(" · ") || "원문 확인 필요"}
                   </dd>
                 </div>
                 <div>
@@ -371,7 +371,7 @@ export function OpportunityDetail({
                     경력 조건
                   </dt>
                   <dd className="mt-0.5 text-sm font-semibold text-slate-800 dark:text-slate-200">
-                    {crawled ? "원문 확인 필요" : opportunity.requiredExperienceLevel}
+                    {crawled ? opportunity.collectedContent?.facts.find((fact) => fact.key === "experience")?.value || "원문 확인 필요" : opportunity.requiredExperienceLevel}
                   </dd>
                 </div>
                 <div>
@@ -380,7 +380,7 @@ export function OpportunityDetail({
                     참가비
                   </dt>
                   <dd className="mt-0.5 text-sm font-semibold text-slate-800 dark:text-slate-200">
-                    없음
+                    {crawled ? "원문 확인 필요" : "없음"}
                   </dd>
                 </div>
               </dl>
@@ -448,6 +448,32 @@ export function OpportunityDetail({
 
             {!age?.failed && (crawled || score) && <ScoreBreakdownPanel score={score ?? undefined} fit={fit} />}
           </section>
+
+          {opportunity.collectedContent && (
+            <section aria-labelledby="collected-details-heading">
+              <Card className="p-5 sm:p-6">
+                <h2 id="collected-details-heading" className="mb-2 text-base font-bold text-slate-900 dark:text-slate-50">
+                  공고 상세 정보
+                </h2>
+                <p className="mb-5 text-xs text-slate-500 dark:text-slate-400">
+                  출처에서 확인한 내용입니다. 이미지·첨부파일과 최신 변경사항은 공식 공고에서 확인하세요.
+                </p>
+                <dl className="space-y-4 text-sm">
+                  {opportunity.collectedContent.facts.map((fact) => (
+                    <div key={fact.key}>
+                      <dt className="font-semibold text-slate-800 dark:text-slate-200">{fact.label}</dt>
+                      <dd className="mt-1 whitespace-pre-wrap break-words text-slate-600 dark:text-slate-300">{fact.value}</dd>
+                    </div>
+                  ))}
+                </dl>
+                {opportunity.collectedContent.description && (
+                  <div className="mt-6 whitespace-pre-wrap break-words text-sm leading-7 text-slate-700 dark:text-slate-300">
+                    {opportunity.collectedContent.description}
+                  </div>
+                )}
+              </Card>
+            </section>
+          )}
 
           {/* 04 · ORIGINAL INFORMATION */}
           <section>
