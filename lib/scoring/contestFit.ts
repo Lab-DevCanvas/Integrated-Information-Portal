@@ -24,7 +24,18 @@ export function contestFit(profile: UserProfile | null, opportunity: Opportunity
   const mode = preferences?.activity_mode;
   const regions = preferences?.interest_regions ?? [];
   const checks: { label: string; weight: number; value: number | undefined }[] = [];
-  if (interests.length) checks.push({label: "관심 분야", weight: 60, value: best ? best.points / 100 : undefined});
+  // Pilot scale. Keep explicit evidence as a floor and reserve 80+ for explicit tracks/tasks.
+  let field = best;
+  for (const interest of interests) {
+    const similarity = opportunity.interestSimilarities?.[interest];
+    if (typeof similarity !== "number" || !Number.isFinite(similarity) || similarity < -1 || similarity > 1) continue;
+    const points = similarity <= 0.5 ? 0 : Math.min(79, Math.max(1, Math.round((similarity - 0.5) * 250)));
+    if (!field || points > field.points) field = {interest, points, tier: "내용 유사도"};
+  }
+  const reason = field && (field.points === 0
+    ? "관심 분야와의 내용 유사도가 낮아요."
+    : field.interest + " · " + field.tier + " 기준");
+  if (interests.length) checks.push({label: "관심 분야", weight: 60, value: field ? field.points / 100 : undefined});
 
   if (mode && mode !== "NO_PREFERENCE") {
     const raw = explicitValue(opportunity.description, /^(?:[-●■]\s*)?(?:전체\s*활동\s*방식|전체\s*진행\s*방식|활동\s*방식)\s*[:：]\s*(온라인|오프라인|온·오프라인 병행)\s*$/);
@@ -41,29 +52,19 @@ export function contestFit(profile: UserProfile | null, opportunity: Opportunity
   }
   if (checks.length >= 2 && checks.every(c => c.value !== undefined)) {
     return {label: "내 선호 일치도", percent: Math.round(100 * checks.reduce((s,c) => s + c.weight * c.value!, 0) / checks.reduce((s,c) => s + c.weight, 0)),
-      explanation: checks.map(c => c.label + " " + Math.round(c.value! * 100) + "%").join(" · ")};
+      explanation: (reason ? reason + " · " : "") + checks.map(c => c.label + " " + Math.round(c.value! * 100) + "%").join(" · ")};
   }
-  if (best) {
-    return {label: "분야 일치도", percent: best.points,
-      explanation: `${best.interest} · ${best.tier} 기준` + (checks.length > 1 ? " · 다른 선호는 종합 점수에 반영할 근거가 부족해요." : "")};
+  if (field && reason) {
+    return {label: "분야 일치도", percent: field.points,
+      explanation: reason + (checks.length > 1 ? " · 다른 선호는 종합 점수에 반영할 근거가 부족해요." : "")};
   }
+  // Missing similarity data must not turn into 0% or a mode-only 100%.
+  if (interests.length) return;
   const comparable = checks.filter((c): c is typeof c & {value: number} => c.value !== undefined);
   if (comparable.length) {
     const weight = comparable.reduce((sum, c) => sum + c.weight, 0);
     return {label: "확인된 조건 일치도",
       percent: Math.round(100 * comparable.reduce((sum, c) => sum + c.weight * c.value, 0) / weight),
       explanation: comparable.map(c => c.label + (c.value ? " 일치" : " 불일치")).join(" · ") + " · 확인 가능한 조건만 반영"};
-  }
-  const semantic = interests.map(interest => ({interest, value: opportunity.interestSimilarities?.[interest]}))
-    .filter((entry): entry is {interest: string; value: number} => typeof entry.value === "number" && Number.isFinite(entry.value))
-    .sort((a, b) => b.value - a.value)[0];
-  if (semantic && semantic.value > 0.5) {
-    // Conservative pilot scale: semantic evidence alone remains below title/task evidence.
-    const percent = Math.min(40, Math.max(1, Math.round((semantic.value - 0.5) * 160)));
-    return {label: "분야 일치도", percent,
-      explanation: semantic.interest + "와 내용상 연관성 · 실제 수행 과제는 확인이 필요해요."};
-  }
-  if (interests.length && opportunity.title.trim()) {
-    return {label: "분야 일치도", percent: 0, explanation: "공고에서 내 관심 분야와 연결되는 표현을 찾지 못했어요."};
   }
 }

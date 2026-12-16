@@ -72,7 +72,7 @@ it("uses evidence across the mixed feed instead of scoring default metadata", ()
   expect(dev[0].opportunity.id).toBe(job.id);
   expect(dev[0].fit?.percent).toBe(60);
   expect(dev.every(row => row.score === undefined)).toBe(true);
-  expect(dev.find(row => row.opportunity.id === policy.id)?.fit?.percent).toBe(0);
+  expect(dev.find(row => row.opportunity.id === policy.id)?.fit).toBeUndefined();
   expect(run(["디자인"])[0].opportunity.id).toBe(activity.id);
   expect(run([]).every(row => row.fit === undefined)).toBe(true);
 });

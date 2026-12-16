@@ -10,7 +10,7 @@ describe("contest fit percentages", () => {
   it("names the denominator and distinguishes a keyword miss from a missing profile", () => {
     expect(contestPresentation(opportunity, profile).fit).toMatchObject({ label: "분야 일치도", percent: 60 });
     expect(contestPresentation(opportunity, null).fit).toBeUndefined();
-    expect(contestPresentation(opportunity, makeProfile({interests:["음악"],jobInterests:[]})).fit?.percent).toBe(0);
+    expect(contestPresentation(opportunity, makeProfile({interests:["음악"],jobInterests:[]})).fit).toBeUndefined();
   });
   it("requires explicit whole-event mode and never promotes application or final-round evidence", () => {
     for (const description of ["온라인 접수", "본선: 오프라인", "활동 방식: 온라인\n활동 방식: 오프라인"]) {
@@ -28,7 +28,7 @@ it("ranks core work above optional tracks and title-only evidence, ignoring perk
   expect(score("서비스 공모전","공모 분야: 앱 개발 또는 디자인 중 선택")).toBe(80);
   expect(score("앱 개발 공모전","")).toBe(60);
   expect(score("정보보안 공모전","")).toBe(30);
-  expect(score("서비스 공모전","혜택: 개발자 멘토 특강 제공")).toBe(0);
+  expect(score("서비스 공모전","혜택: 개발자 멘토 특강 제공")).toBeUndefined();
 });
 
 it("penalizes a mandatory onsite final for an online preference, not an optional one", () => {
@@ -53,10 +53,21 @@ it("separates disjoint, overlapping, and fully included age bands from interest"
 
 it("caps semantic-only evidence and preserves explicit age exclusions", () => {
   const item = {...opportunity, title: "새로운 기회", description: "", interestSimilarities: {영상: 0.7}};
-  expect(contestPresentation(item, profile).fit?.percent).toBe(32);
-  expect(contestPresentation({...item, interestSimilarities: {영상: 0.99}}, profile).fit?.percent).toBe(40);
+  expect(contestPresentation(item, profile).fit?.percent).toBe(50);
+  expect(contestPresentation({...item, interestSimilarities: {영상: 0.99}}, profile).fit?.percent).toBe(79);
   expect(contestPresentation({...item, interestSimilarities: {영상: 0.4}}, profile).fit?.percent).toBe(0);
-  expect(contestPresentation({...item, interestSimilarities: {개발: 0.9}}, profile).fit?.percent).toBe(0);
+  expect(contestPresentation({...item, interestSimilarities: {개발: 0.9}}, profile).fit).toBeUndefined();
   const user = {...online, accountProfile: {...online.accountProfile, eligibility_facts: {age_band: "AGE_25_29" as const}}};
   expect(contestPresentation({...item, description: "지원 연령: 만 19~24세"}, user).fit).toBeUndefined();
+});
+
+it("uses stronger semantic evidence before combining preferences", () => {
+  const item = {...opportunity, title: "영화 공모전", interestSimilarities: {영상: 0.8}};
+  expect(contestPresentation(item, profile).fit?.percent).toBe(75);
+  const fit = contestPresentation({...item, description:"활동 방식: 온라인"}, online).fit;
+  expect(fit?.percent).toBe(82);
+  expect(fit?.explanation).toContain("내용 유사도");
+  expect(contestPresentation({...item, description:"수행 과제: 영상 제작"}, profile).fit?.percent).toBe(100);
+  expect(contestPresentation({...opportunity, interestSimilarities:{영상:0.51}}, profile).fit?.percent).toBe(60);
+  expect(contestPresentation({...item, interestSimilarities:undefined, title:"새 기회", description:"활동 방식: 온라인"}, online).fit).toBeUndefined();
 });

@@ -11,7 +11,7 @@ function opportunity(id: string, description: string, daysAgo = 0) {
 
 const high = opportunity("high", "수행 과제: AI 서비스 구현");
 const boundary = opportunity("boundary", "공모 분야: AI", 14);
-const low = opportunity("low", "공모 분야: 영상");
+const low = { ...opportunity("low", "공모 분야: 영상"), interestSimilarities: Object.fromEntries([...profile.interests, ...profile.jobInterests].map(key => [key, 0.55])) };
 const unknown = { ...opportunity("unknown", ""), title: "" };
 const old = opportunity("old", "수행 과제: AI 서비스 구현", 15);
 
