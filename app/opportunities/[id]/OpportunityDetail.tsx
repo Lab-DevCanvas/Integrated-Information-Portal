@@ -2,6 +2,7 @@
 
 import { useInterestSimilarities } from "@/lib/hooks/useInterestSimilarities";
 import { useEffect, useState } from "react";
+import { catalog, discoveryLabel } from "@/lib/discovery";
 import Link from "next/link";
 import {
   Banknote,
@@ -166,10 +167,10 @@ export function OpportunityDetail({
         </Link>
         <ChevronRight className="h-3 w-3" />
         <Link
-          href={`/categories/${opportunity.categoryId}`}
+          href={opportunity.mainCategory ? `/categories?main_category=${opportunity.mainCategory}` : `/categories/${opportunity.categoryId}`}
           className="hover:text-slate-600 dark:hover:text-slate-300"
         >
-          {category?.label ?? "카테고리"}
+          {catalog.find(g=>g.code===opportunity.mainCategory)?.label ?? category?.label ?? "카테고리"}
         </Link>
         <ChevronRight className="h-3 w-3" />
         <span className="text-slate-500 dark:text-slate-400">상세</span>
@@ -181,7 +182,7 @@ export function OpportunityDetail({
           <Card className="p-5 sm:p-6">
             <div className="mb-3 flex flex-wrap items-center gap-2">
               <Badge tone="indigo">
-                {getSubCategoryLabel(opportunity.subCategoryId)}
+                {discoveryLabel(opportunity) ?? getSubCategoryLabel(opportunity.subCategoryId)}
               </Badge>
               <span className="text-xs text-slate-500 dark:text-slate-400">
                 {opportunity.organizer}

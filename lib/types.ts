@@ -156,6 +156,8 @@ export interface Opportunity {
   title: string;
   organizer: string;
   opportunityType: OpportunityType;
+  mainCategory?: string;
+  subCategories?: string[];
   categoryId: CategoryId;
   subCategoryId: SubCategoryId;
   summary: string;

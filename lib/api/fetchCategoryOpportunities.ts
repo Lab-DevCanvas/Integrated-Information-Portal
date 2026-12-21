@@ -15,12 +15,12 @@ const cache = new Map<string, { expiresAt: number; items: Opportunity[]; total: 
 
 /** Show 20 items first, then progressively load the remainder with four background workers. */
 export async function fetchCategoryOpportunities(
-  params: Pick<ListActivitiesParams, "source" | "periodStatus">,
+  params: Pick<ListActivitiesParams, "source" | "periodStatus" | "mainCategory" | "subCategories">,
   signal?: AbortSignal,
   onProgress?: (progress: CategoryProgress) => void,
 ) {
   signal?.throwIfAborted();
-  const key = JSON.stringify([params.source || "", params.periodStatus || ""]);
+  const key = JSON.stringify([params.source || "", params.periodStatus || "", params.mainCategory, params.subCategories]);
   const cached = cache.get(key);
   if (cached && cached.expiresAt > Date.now()) {
     onProgress?.({ items: cached.items, total: cached.total, complete: true });

@@ -1,3 +1,4 @@
+import { discoveryFields } from "../discovery";
 import { getCollectorSourceLabel } from "./collectorSources";
 import type { ActivityDTO } from "./crawlingClient";
 import type { CategoryId, Opportunity, OpportunityType, SubCategoryId } from "../types";
@@ -65,6 +66,7 @@ export function mapActivityToOpportunity(activity: ActivityDTO): Opportunity {
     title: activity.title?.trim() || "(제목 미상)",
     organizer: getCollectorSourceLabel(activity.source),
     opportunityType: taxonomy.opportunityType,
+    ...discoveryFields(activity),
     categoryId: taxonomy.categoryId,
     subCategoryId: taxonomy.subCategoryId,
     summary:

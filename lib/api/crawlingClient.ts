@@ -33,6 +33,8 @@ export class CrawlingApiError extends Error {
 
 /** Mirrors `ActivityRead` in crawling/openapi.json — the unified cross-source schema. */
 export interface ActivityDTO {
+  main_category?: string | null;
+  sub_categories?: string[];
   id: string;
   opportunity_id?: string;
   title: string | null;
@@ -63,6 +65,8 @@ export interface ActivityListResponse {
 export interface ListActivitiesParams {
   source?: string;
   category?: string;
+  mainCategory?: string;
+  subCategories?: string[];
   periodStatus?: string;
   page?: number;
   pageSize?: number;
@@ -78,9 +82,24 @@ async function doFetch(url: string, signal?: AbortSignal): Promise<Response> {
   }
 }
 
+export interface CategoryOption { code:string; label:string; count?:number }
+export interface CategoryGroup extends CategoryOption { sub_categories:CategoryOption[] }
+export async function listCategories(signal: AbortSignal):Promise<CategoryGroup[]> {
+  const res=await doFetch(apiUrl("/categories").toString(),signal);
+  if (!res.ok) return [];
+  const { items } = await res.json() as {items: CategoryGroup[]};
+  // While older rows are still unclassified, server filters would silently hide them.
+  const covered = items.reduce((sum, group) => sum + (group.count ?? 0), 0);
+  if (!covered) return [];
+  const { total } = await listActivities({ pageSize: 1 }, signal);
+  return covered === total ? items : [];
+}
+
 export async function listActivities(params: ListActivitiesParams = {}, signal?: AbortSignal): Promise<ActivityListResponse> {
   const url = apiUrl("/activities");
   if (params.source) url.searchParams.set("source", params.source);
+  if (params.mainCategory) url.searchParams.set("main_category", params.mainCategory);
+  for (const code of params.subCategories ?? []) url.searchParams.append("sub_categories", code);
   if (params.category) url.searchParams.set("category", params.category);
   if (params.periodStatus) url.searchParams.set("period_status", params.periodStatus);
   url.searchParams.set("page", String(params.page ?? 1));

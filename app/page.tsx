@@ -9,10 +9,10 @@ import { RecommendationList } from "@/components/dashboard/RecommendationList";
 import { Card } from "@/components/ui/Card";
 import { listActivities } from "@/lib/api/crawlingClient";
 import { mapActivityToOpportunity } from "@/lib/api/mapActivityToOpportunity";
-import { CATEGORIES } from "@/lib/categories";
+import { catalog } from "@/lib/discovery";
 import { useScoredOpportunities } from "@/lib/hooks/useScoredOpportunities";
 import { useAppStore } from "@/lib/store/useAppStore";
-import type { CategoryId, Opportunity } from "@/lib/types";
+import type { Opportunity } from "@/lib/types";
 
 const dayInSeoul = new Intl.DateTimeFormat("en-CA", {
   timeZone: "Asia/Seoul", year: "numeric", month: "2-digit", day: "2-digit",
@@ -28,7 +28,7 @@ export default function DashboardPage() {
   const [today, setToday] = useState<Opportunity[] | null>(null);
   const [error, setError] = useState(false);
   const [attempt, retry] = useState(0);
-  const [category, select] = useState<CategoryId | "all">("all");
+  const [category, select] = useState<string>("all");
 
   useEffect(() => {
     const controller = new AbortController();
@@ -61,7 +61,7 @@ export default function DashboardPage() {
 
   if (loading) return <LoadingState layout="panel" title="홈 화면을 불러오는 중이에요" />;
   const recommended = profile ? scored.filter(row => row.crawled ? (row.fit?.percent ?? 0) > 0 : (row.percent ?? 0) >= 70) : [];
-  const visibleToday = today?.filter((item) => category === "all" || item.categoryId === category) ?? [];
+  const visibleToday = today?.filter((item) => category === "all" || item.mainCategory === category) ?? [];
   return (
     <div className="space-y-8">
       <DashboardHero signedIn={!!account} profile={profile} scored={profile ? scored : []} total={total} newTodayCount={today?.length ?? null} />
@@ -69,7 +69,7 @@ export default function DashboardPage() {
         <h2 className="text-lg font-bold">오늘 올라온 공고</h2>
         <p className="text-sm text-slate-500">한국시간 기준 오늘 처음 수집된 공고예요.</p>
         <div aria-label="오늘 공고 카테고리" role="group" className="flex flex-wrap gap-2">
-          {[{ id: "all" as const, label: "전체" }, ...CATEGORIES].map(({ id, label }) => (
+          {[{ id: "all" as const, label: "전체" }, ...catalog.map(g=>({id:g.code,label:g.label}))].map(({ id, label }) => (
             <button key={id} onClick={() => select(id)} aria-pressed={category === id}
               className="rounded-full border px-3 py-1.5 text-sm aria-pressed:border-indigo-600 aria-pressed:bg-indigo-600 aria-pressed:text-white">
               {label}

@@ -1,12 +1,13 @@
 "use client";
 
-import { useMemo, useState, type SetStateAction } from "react";
+import { useEffect, useMemo, useState, type SetStateAction } from "react";
 import { ChevronDown, ChevronUp, LayoutGrid, RotateCcw, Search, X } from "lucide-react";
 import { CategoryResultList } from "./CategoryResultList";
 import { Chip } from "@/components/ui/Chip";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { LoadingState } from "@/components/ui/LoadingState";
-import { CATEGORIES } from "@/lib/categories";
+import { catalog, legacyMain } from "@/lib/discovery";
+import { listCategories, type CategoryGroup } from "@/lib/api/crawlingClient";
 import { EXPERIENCE_LEVELS, REGIONS } from "@/lib/constants";
 import { useCategoryResults } from "@/lib/hooks/useCategoryResults";
 import { useCategoryOpportunities } from "@/lib/hooks/useCategoryOpportunities";
@@ -18,7 +19,7 @@ import type { CategoryId, ExperienceLevel, RegionCode } from "@/lib/types";
 type SortMode = "score" | "deadline" | "benefit" | "created" | "popularity" | "portfolio";
 type DeadlineWindow = "all" | "7" | "30" | "90";
 
-const CATEGORY_IDS = CATEGORIES.map((category) => category.id);
+
 const EMPTY_FILTER: never[] = [];
 
 function useArrayFilter<T extends string>(raw: string | null, allowed: readonly T[], fallback: T[] = EMPTY_FILTER) {
@@ -35,6 +36,15 @@ const DEADLINE_WINDOWS: { value: DeadlineWindow; label: string }[] = [
 
 interface Props {
   initialCategoryIds?: CategoryId[];
+}
+
+function useLocalResults(loaded: ReturnType<typeof useCategoryOpportunities>["items"], main: string, subKey: string) {
+  return useMemo(() => {
+    if (!main) return loaded;
+    const codes = subKey.split(",");
+    return loaded.filter(item => item.mainCategory === main &&
+      (!subKey || item.subCategories?.some(code => codes.includes(code))));
+  }, [loaded, main, subKey]);
 }
 
 export function CategoryExplorer({ initialCategoryIds = EMPTY_FILTER }: Props) {
@@ -54,11 +64,32 @@ export function CategoryExplorer({ initialCategoryIds = EMPTY_FILTER }: Props) {
   function arraySetter<T extends string>(key: string, value: T[]) {
     return (next: SetStateAction<T[]>) => updateQuery(key, (typeof next === "function" ? next(value) : next).join(","));
   }
-  const categoryIds = useArrayFilter(query.get("categories"), CATEGORY_IDS, initialCategoryIds);
+  const [response, setRemote] = useState<CategoryGroup[] | null>(null);
+  const remote = response ?? [];
+  useEffect(() => {
+    const controller = new AbortController();
+    listCategories(controller.signal).then(groups => {
+      if (!controller.signal.aborted) setRemote(groups);
+    }).catch(() => { if (!controller.signal.aborted) setRemote([]); });
+    return () => controller.abort();
+  }, []);
+  const groups: CategoryGroup[] = remote.length ? remote : catalog;
+  const selected = query.get("main_category") ?? legacyMain[query.get("categories")?.split(",")[0] ?? initialCategoryIds[0]] ?? "";
+  const group = groups.find(g => g.code === selected);
+  const main = group?.code ?? "";
+  const subs = group?.sub_categories.filter(sub => query.getAll("sub_categories").includes(sub.code)).map(sub => sub.code) ?? [];
+  const subKey = subs.join(",");
+  function choose(code: string, values: string[] = []) {
+    const next = new URLSearchParams(query.toString());
+    for (const key of ["page", "categories", "sub_categories"]) next.delete(key);
+    next.set("main_category", code);
+    for (const sub of values) next.append("sub_categories", sub);
+    router.push(`${pathname}?${next}`, { scroll: false });
+  }
   const typeIds = EMPTY_FILTER;
   const regions = useArrayFilter<RegionCode>(query.get("regions"), REGIONS);
   const experienceLevels = useArrayFilter<ExperienceLevel>(query.get("experience"), EXPERIENCE_LEVELS);
-  const setCategoryIds = arraySetter("categories", categoryIds);
+
   const setRegions = arraySetter("regions", regions);
   const setExperienceLevels = arraySetter("experience", experienceLevels);
   const deadlineWindow = (DEADLINE_WINDOWS.some((w) => w.value === query.get("deadline")) ? query.get("deadline") : "all") as DeadlineWindow;
@@ -71,12 +102,11 @@ export function CategoryExplorer({ initialCategoryIds = EMPTY_FILTER }: Props) {
   const setSortMode = (value: SortMode) => updateQuery("sort", value);
   const source = query.get("source") ?? "";
   const includeExpired = query.get("include_expired") === "true";
-  const { items: allOpportunities, loading: isLoading, loadingMore, error, backgroundError, retry } = useCategoryOpportunities(source, "");
+  const { items: loaded, loading: isLoading, loadingMore, error, backgroundError, retry } =
+    useCategoryOpportunities(source, "", remote.length ? main : "", remote.length ? subKey : "", response !== null || !main);
+  const allOpportunities = useLocalResults(loaded, remote.length ? "" : main, subKey);
   const [showAdvanced, setShowAdvanced] = useState(false);
 
-  function toggleCategory(id: CategoryId) {
-    setCategoryIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
-  }
   function toggleRegion(id: RegionCode) {
     setRegions((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
   }
@@ -87,8 +117,7 @@ export function CategoryExplorer({ initialCategoryIds = EMPTY_FILTER }: Props) {
   const advancedActive =
     regions.length > 0 || experienceLevels.length > 0 || deadlineWindow !== "all" || eligibleOnly || includeExpired;
   const anyFilterActive =
-    categoryIds.length !== initialCategoryIds.length ||
-    categoryIds.some((c) => !initialCategoryIds.includes(c)) ||
+    main !== (legacyMain[initialCategoryIds[0]] ?? "") || subs.length > 0 ||
     typeIds.length > 0 ||
     keyword.trim() !== "" ||
     advancedActive || source !== "";
@@ -97,16 +126,16 @@ export function CategoryExplorer({ initialCategoryIds = EMPTY_FILTER }: Props) {
     router.push(pathname, { scroll: false });
   }
 
-  const items = useCategoryResults({ allOpportunities, categoryIds, typeIds, regions, experienceLevels, deadlineWindow, keyword, profile, savedIds, eligibleOnly, includeExpired, sortMode });
+  const items = useCategoryResults({ allOpportunities, categoryIds: EMPTY_FILTER, typeIds, regions, experienceLevels, deadlineWindow, keyword, profile, savedIds, eligibleOnly, includeExpired, sortMode });
 
-  const listKey = JSON.stringify([pathname, categoryIds, typeIds, regions, experienceLevels, deadlineWindow, eligibleOnly, keyword, sortMode, source, includeExpired]);
+  const listKey = JSON.stringify([pathname, main, subKey, typeIds, regions, experienceLevels, deadlineWindow, eligibleOnly, keyword, sortMode, source, includeExpired]);
 
   return (
     <div className="space-y-6">
       <div>
         <h1 className="text-2xl font-bold text-slate-900 dark:text-slate-50">카테고리 탐색</h1>
         <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-          공모전·대외활동·채용·정부정책을 선택하고, 검색어로 원하는 공고를 찾아보세요.
+          대분류와 중분류를 선택하고 검색어로 원하는 공고를 찾아보세요.
         </p>
       </div>
 
@@ -146,17 +175,33 @@ export function CategoryExplorer({ initialCategoryIds = EMPTY_FILTER }: Props) {
 
         <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_16rem]">
           <div>
-            <p className="mb-2 text-xs font-semibold text-slate-400 dark:text-slate-500">카테고리</p>
-            <div className="flex flex-wrap gap-2">
-              <Chip selected={categoryIds.length === 0} onClick={() => setCategoryIds([])}>
-                전체
-              </Chip>
-              {CATEGORIES.map((c) => (
-                <Chip key={c.id} selected={categoryIds.includes(c.id)} onClick={() => toggleCategory(c.id)}>
-                  {c.label}
+            <p className="mb-2 text-xs font-semibold text-slate-400 dark:text-slate-500">대분류</p>
+            <div className="flex flex-wrap gap-2" role="group" aria-label="대분류">
+              <Chip selected={!main} aria-pressed={!main} onClick={() => choose("")}>전체</Chip>
+              {groups.map(g => (
+                <Chip key={g.code} selected={main === g.code} aria-pressed={main === g.code} onClick={() => choose(g.code)}>
+                  {g.label}
                 </Chip>
               ))}
             </div>
+            {group && (
+              <div className="mt-4 border-t border-slate-200 pt-4 dark:border-slate-700">
+                <p className="mb-2 text-xs font-semibold text-slate-500">중분류 · 여러 개 선택 가능</p>
+                <div className="flex flex-wrap gap-2" role="group" aria-label="중분류">
+                  <Chip selected={!subs.length} aria-pressed={!subs.length} onClick={() => choose(main)}>전체</Chip>
+                  {group.sub_categories.map(sub => {
+                    const active = subs.includes(sub.code);
+                    return (
+                      <Chip key={sub.code} selected={active} aria-pressed={active}
+                        onClick={() => choose(main, active ? subs.filter(c => c !== sub.code) : [...subs, sub.code])}>
+                        {sub.label}
+                      </Chip>
+                    );
+                  })}
+                </div>
+                {!remote.length && <p className="mt-2 text-xs text-slate-500">제목과 기존 분류를 기준으로 표시합니다.</p>}
+              </div>
+            )}
           </div>
 
           <label className="text-sm text-slate-600 dark:text-slate-300">출처

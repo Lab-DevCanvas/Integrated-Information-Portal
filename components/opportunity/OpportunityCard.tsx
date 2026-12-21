@@ -1,4 +1,5 @@
 import type { ContestFit } from "@/lib/scoring/contestFit";
+import { discoveryLabel } from "@/lib/discovery";
 import Link from "next/link";
 import { getSubCategoryLabel } from "@/lib/categories";
 import type { JudgeStatus, Opportunity, ScoreResult } from "@/lib/types";
@@ -26,7 +27,7 @@ export function OpportunityCard({ opportunity, score, matchReason, eligibilitySt
 
         <div className="min-w-0 flex-1">
           <div className="mb-1 flex flex-wrap items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400">
-            <span>{getSubCategoryLabel(opportunity.subCategoryId)}</span>
+            <span>{discoveryLabel(opportunity) ?? getSubCategoryLabel(opportunity.subCategoryId)}</span>
             <span>·</span>
             <span className="truncate">{opportunity.organizer}</span>
           </div>

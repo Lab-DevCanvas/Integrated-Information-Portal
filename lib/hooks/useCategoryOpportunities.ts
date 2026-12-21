@@ -12,14 +12,15 @@ interface CategoryState {
   backgroundError: string;
 }
 
-export function useCategoryOpportunities(source: string, periodStatus: string) {
+export function useCategoryOpportunities(source: string, periodStatus: string, mainCategory = "", subCodes = "", enabled = true) {
   const [retry, setRetry] = useState(0);
-  const key = JSON.stringify([source, periodStatus, retry]);
+  const key = JSON.stringify([source, periodStatus, mainCategory, subCodes, retry]);
   const [state, setState] = useState<CategoryState>({ key: "", items: [], total: 0, loadingMore: false, error: "", backgroundError: "" });
   useEffect(() => {
+    if (!enabled) return;
     const controller = new AbortController();
     let receivedFirstPage = false;
-    fetchCategoryOpportunities({ source, periodStatus }, controller.signal, ({ items, total, complete }) => {
+    fetchCategoryOpportunities({ source, periodStatus, mainCategory, subCategories: subCodes ? subCodes.split(",") : [] }, controller.signal, ({ items, total, complete }) => {
       if (controller.signal.aborted) return;
       receivedFirstPage = true;
       setState({ key, items, total, loadingMore: !complete, error: "", backgroundError: "" });
@@ -36,8 +37,8 @@ export function useCategoryOpportunities(source: string, periodStatus: string) {
       }
     });
     return () => controller.abort();
-  }, [source, periodStatus, key]);
-  const current = state.key === key;
+  }, [source, periodStatus, mainCategory, subCodes, key, enabled]);
+  const current = enabled && state.key === key;
   return {
     items: current ? state.items : [],
     total: current ? state.total : 0,
