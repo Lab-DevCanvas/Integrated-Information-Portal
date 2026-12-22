@@ -2,6 +2,7 @@
 
 import { useInterestSimilarities } from "@/lib/hooks/useInterestSimilarities";
 import { useEffect, useState } from "react";
+import { track } from "@amplitude/unified";
 import { catalog, discoveryLabel } from "@/lib/discovery";
 import Link from "next/link";
 import {
@@ -72,6 +73,7 @@ function HomepageApplyLink({ url, className = "" }: { url?: string; className?: 
       href={url}
       target="_blank"
       rel="noopener noreferrer"
+      onClick={() => track("Homepage Apply Clicked")}
       aria-label="홈페이지 지원 (새 탭)"
       className={`items-center justify-center gap-2 rounded-xl bg-indigo-600 px-4 py-3 text-sm font-semibold text-white transition-colors hover:bg-indigo-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 dark:bg-indigo-500 dark:hover:bg-indigo-400 dark:focus-visible:outline-indigo-400 ${className}`}
     >

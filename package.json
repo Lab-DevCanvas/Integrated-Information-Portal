@@ -14,6 +14,7 @@
     "dev:auth-api": "node scripts/dev-auth-backend.mjs"
   },
   "dependencies": {
+    "@amplitude/unified": "^1.3.7",
     "@kang_the_conquoror/crawling-sdk": "^5.0.2",
     "lucide-react": "^1.33.0",
     "next": "16.3.2",
