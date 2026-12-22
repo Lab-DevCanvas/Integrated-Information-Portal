@@ -50,6 +50,7 @@ export interface ActivityDTO {
     }[] }[];
     manual_checks?: string[];
   } | null;
+  regions?: string[] | null;
   collected_content?: {
     description: string | null;
     facts: { key: string; label: string; value: string }[];

@@ -93,3 +93,42 @@ it("distinguishes software from business development and course audiences", () =
   expect(score("백엔드 교육", "웹·백엔드 개발을 함께 배우고 싶은 분")).toBe(60);
   expect(score("인턴 모집", "주요 업무: 백엔드 개발")).toBe(100);
 });
+
+
+describe("location and participation preferences", () => {
+  const both = {...online, accountProfile: {...online.accountProfile,
+    preferences: {...online.accountProfile.preferences, interest_regions: ["SEOUL"]}}};
+  const fit = (description: string) => contestPresentation({...opportunity, description}, both).fit;
+
+  it("renormalizes only known factors and ignores travel for remote events", () => {
+    expect(fit("📍 교육 장소 : 서울특별시 종로구")).toMatchObject({percent: 68});
+    expect(fit("활동 지역: 전국\n교육장소: 서울시 강남구")?.percent).toBe(68);
+    expect(fit("근무지: 부산광역시 해운대구")?.percent).toBe(48);
+    expect(fit("교육장소: 부산광역시\n• 수업방식 : 비대면")?.percent).toBe(72);
+    expect(fit("학습 방식: 100% 온라인 녹화 강의")?.percent).toBe(72);
+    expect(fit("활동은 전면 온라인 진행")?.percent).toBe(72);
+    expect(fit("활동 방식: 오프라인\n활동 지역: 서울 · 경기")?.percent).toBe(51);
+    expect(fit("교육방식: 오프라인 / 서울 서초구")?.percent).toBe(51);
+  });
+
+  it("recognizes hybrid participation separately from optional or conflicting alternatives", () => {
+    const hybrid = {...both, accountProfile: {...both.accountProfile,
+      preferences: {activity_mode: "HYBRID" as const}}};
+    for (const description of ["진행 방식: 온·오프라인 병행", "활동 형태: 온라인 + 오프라인"]) {
+      expect(contestPresentation({...opportunity, description}, hybrid).fit?.percent).toBe(72);
+    }
+    for (const text of ["온라인 접수", "교육 방식: 온라인 또는 오프라인 선택", "기관 주소: 서울",
+      "장소: 서울 본선 심사", "활동 지역: 전국", "활동 지역: 서울\n활동 지역: 부산",
+      "근무 형태: 정규직", "활동 방식: 온라인\n활동 방식: 오프라인"]) {
+      expect(fit(text)?.label).toBe("분야 일치도");
+    }
+  });
+
+  it("uses collected locations, never fills an absent field score, and preserves age exclusions", () => {
+    const item = {...opportunity, collectedContent: {facts: [{key:"location",label:"근무지",value:"경기도 수원시"}]}};
+    expect(contestPresentation(item,both).fit?.percent).toBe(48);
+    expect(contestPresentation({...item,title:"새 공고"},both).fit).toBeUndefined();
+    const user = {...both, accountProfile: {...both.accountProfile,eligibility_facts:{age_band:"OVER_39" as const}}};
+    expect(contestPresentation({...item,description:"지원 연령: 만 19~24세"},user).fit).toBeUndefined();
+  });
+});

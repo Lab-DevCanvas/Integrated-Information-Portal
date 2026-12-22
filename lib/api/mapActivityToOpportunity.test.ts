@@ -186,3 +186,9 @@ describe("structured age eligibility on crawled cards", () => {
     expect(card([{conditions:[condition]}, {conditions:[{...condition,field:"region"}]}]).percent).toBeUndefined();
   });
 });
+
+it("maps known region codes without inferring eligibility", () => {
+  const item = mapActivityToOpportunity(makeActivity({ regions: ["SEOUL","BUSAN","SEOUL","UNKNOWN"] }));
+  expect(item.region).toEqual(["서울","부산"]);
+  expect(item.eligibility).toEqual({});
+});

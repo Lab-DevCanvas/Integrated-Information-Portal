@@ -1,3 +1,4 @@
+import { mappedRegions } from "../scoring/activityPreferences";
 import { structuredAge } from "../scoring/ageEligibility";
 import { discoveryFields } from "../discovery";
 import { getCollectorSourceLabel } from "./collectorSources";
@@ -78,8 +79,7 @@ export function mapActivityToOpportunity(activity: ActivityDTO): Opportunity {
       description: activity.collected_content.description?.trim() || undefined,
       facts: activity.collected_content.facts,
     } : undefined,
-    // No structured region is provided by the backend.
-    region: [],
+    region: mappedRegions(activity.regions ?? []),
     applyStartDate: activity.period_start ?? "",
     applyEndDate: activity.period_end ?? "",
     isAlwaysOpen,

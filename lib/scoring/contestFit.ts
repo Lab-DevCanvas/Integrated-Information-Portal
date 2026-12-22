@@ -1,4 +1,4 @@
-import { regionLabels } from "../account/profile";
+import { activityPreferences, mappedRegions } from "./activityPreferences";
 import type { Opportunity, UserProfile } from "../types";
 
 export interface ContestFit {
@@ -9,12 +9,6 @@ export interface ContestFit {
 
 export function selectedInterests(profile: UserProfile | null) {
   return [...new Set([...(profile?.interests ?? []), ...(profile?.jobInterests ?? [])].map(s => s.trim()).filter(Boolean))];
-}
-
-// Only explicit whole-event fields are comparable; phase-specific or conflicting evidence abstains.
-function explicitValue(text: string, pattern: RegExp) {
-  const values = new Set(text.split(/\r?\n/).map(s => pattern.exec(s.trim())?.[1]).filter((v): v is string => !!v));
-  return values.size === 1 ? [...values][0] : undefined;
 }
 
 // Fixed anchors keep the same score across pages. Most observed similarities
@@ -47,30 +41,38 @@ export function contestFit(profile: UserProfile | null, opportunity: Opportunity
     : field.interest + " · " + field.tier + " 기준");
   if (interests.length) checks.push({label: "관심 분야", weight: 60, value: field ? field.points / 100 : undefined});
 
-  if (mode && mode !== "NO_PREFERENCE") {
-    const raw = explicitValue(opportunity.description, /^(?:[-●■]\s*)?(?:전체\s*활동\s*방식|전체\s*진행\s*방식|활동\s*방식)\s*[:：]\s*(온라인|오프라인|온·오프라인 병행)\s*$/);
-    const resolved = raw === "온라인" ? "ONLINE" : raw === "오프라인" ? "OFFLINE" : raw ? "HYBRID" : undefined;
+  const preferred = mappedRegions(regions);
+  const useRegion = preferred.length > 0 && !preferred.includes("전국");
+  const useMode = mode && mode !== "NO_PREFERENCE";
+  const evidence = useMode || useRegion ? activityPreferences(opportunity) : undefined;
+  if (useMode) {
+    const resolved = evidence?.mode;
+    const raw = resolved && {ONLINE: "온라인", OFFLINE: "오프라인", HYBRID: "온·오프라인 병행"}[resolved];
     const mandatoryFinal = mode === "ONLINE" && opportunity.description.split(/\r?\n/).some(line =>
       /(?:본선|결선).{0,24}(?:현장|오프라인)\s*(?:발표|참석|참가|참여).{0,10}필수/.test(line) &&
       !/아님|아니|선택|면제|불필요|대체 가능/.test(line));
     checks.push({label: mandatoryFinal ? "활동 방식 (본선·결선 현장 참여 필수)" : "활동 방식" + (raw ? " (" + raw + ")" : ""), weight: 25, value: mandatoryFinal ? 0 : resolved ? Number(resolved === mode) : undefined});
   }
-  if (regions.length && !regions.includes("NATIONWIDE")) {
-    const raw = explicitValue(opportunity.description, /^(?:[-●■]\s*)?(?:전체\s*활동\s*지역|활동\s*지역)\s*[:：]\s*([가-힣]+)\s*$/);
-    const code = Object.entries(regionLabels).find(([, label]) => label === raw)?.[0];
-    checks.push({label: "활동 지역" + (code ? " (" + raw + ")" : ""), weight: 15, value: code && code !== "NATIONWIDE" ? Number(regions.some(r => r === code)) : undefined});
+  if (useRegion && evidence?.regions.length) {
+    const labels = evidence.regions;
+    const locationLabel = opportunity.categoryId === "government-policy" ? "정책 지역" :
+      opportunity.categoryId === "job" ? "근무 지역" : "활동 지역";
+    checks.push({label: locationLabel + " (" + labels.join(" · ") + ")", weight: 15,
+      value: Number(preferred.some(r => labels.includes(r)))});
   }
-  if (checks.length >= 2 && checks.every(c => c.value !== undefined)) {
-    return {label: "내 선호 일치도", percent: Math.round(100 * checks.reduce((s,c) => s + c.weight * c.value!, 0) / checks.reduce((s,c) => s + c.weight, 0)),
-      explanation: (reason ? reason + " · " : "") + checks.map(c => c.label + " " + Math.round(c.value! * 100) + "%").join(" · ")};
+  // Missing preferences do not count as mismatches. Never replace a missing field score.
+  if (interests.length && !field) return;
+  const comparable = checks.filter((c): c is typeof c & {value: number} => c.value !== undefined);
+  if (comparable.length >= 2) {
+    const weight = comparable.reduce((sum, c) => sum + c.weight, 0);
+    return {label: "내 선호 일치도",
+      percent: Math.round(100 * comparable.reduce((sum, c) => sum + c.weight * c.value, 0) / weight),
+      explanation: (reason ? reason + " · " : "") + comparable.map(c => c.label + " " + Math.round(c.value * 100) + "%").join(" · ")};
   }
   if (field && reason) {
     return {label: "분야 일치도", percent: field.points,
       explanation: reason + (checks.length > 1 ? " · 다른 선호는 종합 점수에 반영할 근거가 부족해요." : "")};
   }
-  // Missing similarity data must not turn into 0% or a mode-only 100%.
-  if (interests.length) return;
-  const comparable = checks.filter((c): c is typeof c & {value: number} => c.value !== undefined);
   if (comparable.length) {
     const weight = comparable.reduce((sum, c) => sum + c.weight, 0);
     return {label: "확인된 조건 일치도",
