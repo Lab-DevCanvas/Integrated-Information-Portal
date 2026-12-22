@@ -12,7 +12,6 @@ import { EXPERIENCE_LEVELS, REGIONS } from "@/lib/constants";
 import { useCategoryResults } from "@/lib/hooks/useCategoryResults";
 import { useCategoryOpportunities } from "@/lib/hooks/useCategoryOpportunities";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { COLLECTOR_SOURCES, COLLECTOR_SOURCE_LABELS } from "@/lib/api/collectorSources";
 import { useAppStore } from "@/lib/store/useAppStore";
 import type { CategoryId, ExperienceLevel, RegionCode } from "@/lib/types";
 
@@ -58,6 +57,7 @@ export function CategoryExplorer({ initialCategoryIds = EMPTY_FILTER }: Props) {
     next.set(key, value);
     next.delete("page");
     next.delete("types");
+    next.delete("source");
     next.delete("period_status");
     router.push(`${pathname}?${next.toString()}`, { scroll: false });
   }
@@ -100,10 +100,9 @@ export function CategoryExplorer({ initialCategoryIds = EMPTY_FILTER }: Props) {
   const setKeyword = (value: string) => updateQuery("q", value);
   const sortMode = (query.get("sort") ?? "score") as SortMode;
   const setSortMode = (value: SortMode) => updateQuery("sort", value);
-  const source = query.get("source") ?? "";
   const includeExpired = query.get("include_expired") === "true";
   const { items: loaded, loading: isLoading, loadingMore, error, backgroundError, retry } =
-    useCategoryOpportunities(source, "", remote.length ? main : "", remote.length ? subKey : "", response !== null || !main);
+    useCategoryOpportunities("", "", remote.length ? main : "", remote.length ? subKey : "", response !== null || !main);
   const allOpportunities = useLocalResults(loaded, remote.length ? "" : main, subKey);
   const [showAdvanced, setShowAdvanced] = useState(false);
 
@@ -120,7 +119,7 @@ export function CategoryExplorer({ initialCategoryIds = EMPTY_FILTER }: Props) {
     main !== (legacyMain[initialCategoryIds[0]] ?? "") || subs.length > 0 ||
     typeIds.length > 0 ||
     keyword.trim() !== "" ||
-    advancedActive || source !== "";
+    advancedActive;
 
   function resetFilters() {
     router.push(pathname, { scroll: false });
@@ -128,7 +127,7 @@ export function CategoryExplorer({ initialCategoryIds = EMPTY_FILTER }: Props) {
 
   const items = useCategoryResults({ allOpportunities, categoryIds: EMPTY_FILTER, typeIds, regions, experienceLevels, deadlineWindow, keyword, profile, savedIds, eligibleOnly, includeExpired, sortMode });
 
-  const listKey = JSON.stringify([pathname, main, subKey, typeIds, regions, experienceLevels, deadlineWindow, eligibleOnly, keyword, sortMode, source, includeExpired]);
+  const listKey = JSON.stringify([pathname, main, subKey, typeIds, regions, experienceLevels, deadlineWindow, eligibleOnly, keyword, sortMode, includeExpired]);
 
   return (
     <div className="space-y-6">
@@ -173,43 +172,34 @@ export function CategoryExplorer({ initialCategoryIds = EMPTY_FILTER }: Props) {
           )}
         </div>
 
-        <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_16rem]">
-          <div>
-            <p className="mb-2 text-xs font-semibold text-slate-400 dark:text-slate-500">대분류</p>
-            <div className="flex flex-wrap gap-2" role="group" aria-label="대분류">
-              <Chip selected={!main} aria-pressed={!main} onClick={() => choose("")}>전체</Chip>
-              {groups.map(g => (
-                <Chip key={g.code} selected={main === g.code} aria-pressed={main === g.code} onClick={() => choose(g.code)}>
-                  {g.label}
-                </Chip>
-              ))}
-            </div>
-            {group && (
-              <div className="mt-4 border-t border-slate-200 pt-4 dark:border-slate-700">
-                <p className="mb-2 text-xs font-semibold text-slate-500">중분류 · 여러 개 선택 가능</p>
-                <div className="flex flex-wrap gap-2" role="group" aria-label="중분류">
-                  <Chip selected={!subs.length} aria-pressed={!subs.length} onClick={() => choose(main)}>전체</Chip>
-                  {group.sub_categories.map(sub => {
-                    const active = subs.includes(sub.code);
-                    return (
-                      <Chip key={sub.code} selected={active} aria-pressed={active}
-                        onClick={() => choose(main, active ? subs.filter(c => c !== sub.code) : [...subs, sub.code])}>
-                        {sub.label}
-                      </Chip>
-                    );
-                  })}
-                </div>
-                {!remote.length && <p className="mt-2 text-xs text-slate-500">제목과 기존 분류를 기준으로 표시합니다.</p>}
-              </div>
-            )}
+        <div>
+          <p className="mb-2 text-xs font-semibold text-slate-400 dark:text-slate-500">대분류</p>
+          <div className="flex flex-wrap gap-2" role="group" aria-label="대분류">
+            <Chip selected={!main} aria-pressed={!main} onClick={() => choose("")}>전체</Chip>
+            {groups.map(g => (
+              <Chip key={g.code} selected={main === g.code} aria-pressed={main === g.code} onClick={() => choose(g.code)}>
+                {g.label}
+              </Chip>
+            ))}
           </div>
-
-          <label className="text-sm text-slate-600 dark:text-slate-300">출처
-            <select aria-label="출처" value={source} onChange={(e) => updateQuery("source", e.target.value)} className="mt-1 w-full rounded-lg border border-slate-300 bg-white p-2 dark:border-slate-700 dark:bg-slate-900">
-              <option value="">전체 출처</option>
-              {COLLECTOR_SOURCES.map((value) => <option key={value} value={value}>{COLLECTOR_SOURCE_LABELS[value]}</option>)}
-            </select>
-          </label>
+          {group && (
+            <div className="mt-4 border-t border-slate-200 pt-4 dark:border-slate-700">
+              <p className="mb-2 text-xs font-semibold text-slate-500">중분류 · 여러 개 선택 가능</p>
+              <div className="flex flex-wrap gap-2" role="group" aria-label="중분류">
+                <Chip selected={!subs.length} aria-pressed={!subs.length} onClick={() => choose(main)}>전체</Chip>
+                {group.sub_categories.map(sub => {
+                  const active = subs.includes(sub.code);
+                  return (
+                    <Chip key={sub.code} selected={active} aria-pressed={active}
+                      onClick={() => choose(main, active ? subs.filter(c => c !== sub.code) : [...subs, sub.code])}>
+                      {sub.label}
+                    </Chip>
+                  );
+                })}
+              </div>
+              {!remote.length && <p className="mt-2 text-xs text-slate-500">제목과 기존 분류를 기준으로 표시합니다.</p>}
+            </div>
+          )}
         </div>
 
         <div className="border-t border-slate-100 pt-3 dark:border-slate-800">

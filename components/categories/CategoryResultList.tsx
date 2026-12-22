@@ -40,7 +40,7 @@ export function CategoryResultList({ items, loadingMore, backgroundError }: Prop
   return (
     <div className="space-y-3">
       {items.slice(0, visibleCount).map(({ opportunity, score, matchReason, eligibilityStatus, fit }) => (
-        <OpportunityCard key={opportunity.id} opportunity={opportunity} score={score} fit={fit} matchReason={matchReason} eligibilityStatus={eligibilityStatus} />
+        <OpportunityCard hideOrganizer key={opportunity.id} opportunity={opportunity} score={score} fit={fit} matchReason={matchReason} eligibilityStatus={eligibilityStatus} />
       ))}
       <div ref={sentinel} role="status" className="py-6 text-center text-sm text-slate-500 dark:text-slate-400">
         {hasMore ? "아래로 스크롤하면 더 볼 수 있어요."

@@ -12,13 +12,14 @@ import { CompareButton } from "./CompareButton";
 
 interface OpportunityCardProps {
   opportunity: Opportunity;
+  hideOrganizer?: boolean;
   score?: ScoreResult;
   eligibilityStatus?: JudgeStatus;
   fit?: ContestFit;
   matchReason?: string;
 }
 
-export function OpportunityCard({ opportunity, score, matchReason, eligibilityStatus, fit }: OpportunityCardProps) {
+export function OpportunityCard({ opportunity, hideOrganizer, score, matchReason, eligibilityStatus, fit }: OpportunityCardProps) {
   const status = eligibilityStatus ?? score?.eligibilityJudgement.overall;
   return (
     <Card className="group p-4 transition-shadow hover:shadow-md sm:p-5">
@@ -28,8 +29,12 @@ export function OpportunityCard({ opportunity, score, matchReason, eligibilitySt
         <div className="min-w-0 flex-1">
           <div className="mb-1 flex flex-wrap items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400">
             <span>{discoveryLabel(opportunity) ?? getSubCategoryLabel(opportunity.subCategoryId)}</span>
-            <span>·</span>
-            <span className="truncate">{opportunity.organizer}</span>
+            {!hideOrganizer && (
+              <>
+                <span>·</span>
+                <span className="truncate">{opportunity.organizer}</span>
+              </>
+            )}
           </div>
           <Link href={`/opportunities/${opportunity.id}`}>
             <h3 className="mb-1.5 line-clamp-1 text-base font-bold text-slate-900 group-hover:text-indigo-700 sm:text-lg dark:text-slate-50 dark:group-hover:text-indigo-400">
