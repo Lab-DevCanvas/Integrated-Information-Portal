@@ -192,3 +192,21 @@ it("maps known region codes without inferring eligibility", () => {
   expect(item.region).toEqual(["서울","부산"]);
   expect(item.eligibility).toEqual({});
 });
+
+it("prefers collected participation fields and fills missing evidence independently", () => {
+  const profile = makeProfile({interests:["영상"],jobInterests:[],accountProfile:{
+    account_id:"a",profile_id:"p",updated_at:"",eligibility_facts:{},
+    preferences:{interest_regions:["SEOUL"],activity_mode:"OFFLINE"},
+    completeness:{filled:1,total:1,ratio:1,missing:[]}
+  }});
+  const fit = (activity_mode: "ONLINE"|"OFFLINE"|null, activity_regions: string[], description: string) =>
+    presentOpportunity(mapActivityToOpportunity(makeActivity({
+      title:"영상 공모전",regions:["BUSAN"],
+      collected_content:{description,facts:[],activity_mode,activity_regions}
+    })), profile).fit;
+  expect(fit("OFFLINE",["SEOUL"],"활동 방식: 온라인")?.percent).toBe(76);
+  expect(fit("ONLINE",["SEOUL"],"활동 방식: 오프라인")?.percent).toBe(42);
+  expect(fit(null,["SEOUL"],"수업 방식: 대면")?.percent).toBe(76);
+  expect(fit("OFFLINE",[],"근무지: 서울")?.percent).toBe(76);
+  expect(fit("OFFLINE",["NATIONWIDE"],"")?.percent).toBe(72);
+});

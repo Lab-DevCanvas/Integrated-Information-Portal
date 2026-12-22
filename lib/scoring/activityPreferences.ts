@@ -38,6 +38,12 @@ function explicitMode(value: string): Mode | undefined {
 }
 
 export function activityPreferences(o: Opportunity) {
+  const storedMode = o.collectedContent?.activityMode;
+  const storedRegions = o.collectedContent?.activityRegions;
+  if (storedMode === "ONLINE") return {mode: storedMode, regions: []};
+  if (storedMode && storedRegions?.length) {
+    return {mode: storedMode, regions: storedRegions.includes("전국") ? [] : storedRegions};
+  }
   const modes = new Set<Mode>();
   const locations: string[][] = [];
   const addPlace = (value: string) => {
@@ -65,7 +71,10 @@ export function activityPreferences(o: Opportunity) {
     if (mode) modes.add(mode);
     if (venue || (format && mode === "OFFLINE")) addPlace(value);
   }
-  const mode = modes.size === 1 ? [...modes][0] : undefined;
+  const mode = storedMode ?? (modes.size === 1 ? [...modes][0] : undefined);
+  if (storedRegions?.length) {
+    return { mode, regions: mode === "ONLINE" || storedRegions.includes("전국") ? [] : storedRegions };
+  }
   // Prefer a specific venue over a broad source label. Never infer a venue from the organizer.
   const specific = locations.filter(row => !row.includes("전국"));
   const regions = specific[0] ?? locations[0] ?? o.region ?? [];

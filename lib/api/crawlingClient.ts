@@ -52,6 +52,8 @@ export interface ActivityDTO {
   } | null;
   regions?: string[] | null;
   collected_content?: {
+    activity_regions?: string[];
+    activity_mode?: "ONLINE" | "OFFLINE" | "HYBRID" | null;
     description: string | null;
     facts: { key: string; label: string; value: string }[];
   } | null;

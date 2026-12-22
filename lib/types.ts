@@ -182,6 +182,8 @@ export interface Opportunity {
   refUrl?: string;
   applicationUrl?: string;
   collectedContent?: {
+    activityRegions?: RegionCode[];
+    activityMode?: "ONLINE" | "OFFLINE" | "HYBRID";
     description?: string;
     facts: { key: string; label: string; value: string }[];
   };

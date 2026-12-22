@@ -78,6 +78,8 @@ export function mapActivityToOpportunity(activity: ActivityDTO): Opportunity {
     collectedContent: activity.collected_content ? {
       description: activity.collected_content.description?.trim() || undefined,
       facts: activity.collected_content.facts,
+      activityRegions: mappedRegions(activity.collected_content.activity_regions),
+      activityMode: activity.collected_content.activity_mode ?? undefined,
     } : undefined,
     region: mappedRegions(activity.regions ?? []),
     applyStartDate: activity.period_start ?? "",
