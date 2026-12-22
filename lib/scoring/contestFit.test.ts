@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { makeOpportunity, makeProfile } from "../testFixtures";
+import { similarityPoints } from "./contestFit";
 import { contestPresentation } from "./contestInterests";
 
 const opportunity = makeOpportunity({ categoryId: "contest", dataOrigin: "crawling", title: "영상 제작 공모전", description: "" });
@@ -53,7 +54,7 @@ it("separates disjoint, overlapping, and fully included age bands from interest"
 
 it("caps semantic-only evidence and preserves explicit age exclusions", () => {
   const item = {...opportunity, title: "새로운 기회", description: "", interestSimilarities: {영상: 0.7}};
-  expect(contestPresentation(item, profile).fit?.percent).toBe(50);
+  expect(contestPresentation(item, profile).fit?.percent).toBe(65);
   expect(contestPresentation({...item, interestSimilarities: {영상: 0.99}}, profile).fit?.percent).toBe(79);
   expect(contestPresentation({...item, interestSimilarities: {영상: 0.4}}, profile).fit?.percent).toBe(0);
   expect(contestPresentation({...item, interestSimilarities: {개발: 0.9}}, profile).fit).toBeUndefined();
@@ -70,4 +71,25 @@ it("uses stronger semantic evidence before combining preferences", () => {
   expect(contestPresentation({...item, description:"수행 과제: 영상 제작"}, profile).fit?.percent).toBe(100);
   expect(contestPresentation({...opportunity, interestSimilarities:{영상:0.51}}, profile).fit?.percent).toBe(60);
   expect(contestPresentation({...item, interestSimilarities:undefined, title:"새 기회", description:"활동 방식: 온라인"}, online).fit).toBeUndefined();
+});
+
+it("spreads typical cosine values while preserving evidence tiers", () => {
+  expect([0.5, 0.57, 0.60, 0.65, 0.70, 0.80, 1].map(similarityPoints))
+    .toEqual([0, 7, 25, 55, 65, 75, 79]);
+  const points = Array.from({length: 2001}, (_, i) => similarityPoints(i / 1000 - 1));
+  expect(points).toEqual([...points].sort((a, b) => a - b));
+});
+
+it("distinguishes software from business development and course audiences", () => {
+  const dev = makeProfile({interests: ["개발"], jobInterests: []});
+  const score = (title: string, description = "") =>
+    contestPresentation({...opportunity, title, description}, dev).fit?.percent;
+  for (const title of ["백엔드 개발", "프론트엔드", "풀스택 엔지니어", "게임개발", "AI 서비스개발", "웹개발"]) {
+    expect(score(title)).toBe(60);
+  }
+  for (const title of ["사업 개발자", "사업개발", "도시개발", "경력 개발", "메뉴개발", "국제개발협력"]) {
+    expect(score(title)).toBeUndefined();
+  }
+  expect(score("백엔드 교육", "웹·백엔드 개발을 함께 배우고 싶은 분")).toBe(60);
+  expect(score("인턴 모집", "주요 업무: 백엔드 개발")).toBe(100);
 });

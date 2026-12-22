@@ -43,6 +43,13 @@ export interface ActivityDTO {
   category: string;
   detail_url: string | null;
   application_url?: string | null;
+  eligibility_confidence?: number | null;
+  eligibility_rule?: {
+    groups: { conditions: {
+      field: string; operator: string; value: unknown[]; negate: boolean; evidence?: string | null;
+    }[] }[];
+    manual_checks?: string[];
+  } | null;
   collected_content?: {
     description: string | null;
     facts: { key: string; label: string; value: string }[];

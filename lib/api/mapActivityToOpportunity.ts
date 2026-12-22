@@ -1,3 +1,4 @@
+import { structuredAge } from "../scoring/ageEligibility";
 import { discoveryFields } from "../discovery";
 import { getCollectorSourceLabel } from "./collectorSources";
 import type { ActivityDTO } from "./crawlingClient";
@@ -59,6 +60,7 @@ export function mapActivityToOpportunity(activity: ActivityDTO): Opportunity {
 
   return {
     id: activity.id,
+    ageRule: structuredAge(activity),
     dataOrigin: "crawling",
     lastSeenAt: activity.last_seen_at,
     periodStatus: activity.period_status,

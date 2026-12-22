@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { mapActivityToOpportunity } from "./mapActivityToOpportunity";
 import type { ActivityDTO } from "./crawlingClient";
+import { presentOpportunity } from "../scoring/presentation";
 import { judgeEligibility } from "../eligibility/judge";
 import { makeProfile } from "../testFixtures";
 
@@ -150,5 +151,38 @@ describe("collected source content", () => {
     const opp = mapActivityToOpportunity(makeActivity());
     expect(opp.collectedContent).toBeUndefined();
     expect(opp.description).toBe("테스트 요약입니다.");
+  });
+});
+
+describe("structured age eligibility on crawled cards", () => {
+  const condition = {field: "age", operator: "BETWEEN", value: [19, 39], negate: false};
+  const profile = makeProfile({interests:["영상"], jobInterests:[], accountProfile: {
+    account_id:"a",profile_id:"p",updated_at:"",eligibility_facts:{age_band:"OVER_39"},
+    preferences:{},completeness:{filled:1,total:1,ratio:1,missing:[]}
+  }});
+  function card(groups: NonNullable<ActivityDTO["eligibility_rule"]>["groups"],
+                confidence = 1, checks: string[] = [], summary = "") {
+    const item = mapActivityToOpportunity(makeActivity({
+      title:"영상 제작",summary,eligibility_confidence:confidence,
+      eligibility_rule:{groups,manual_checks:checks}
+    }));
+    return presentOpportunity({...item,interestSimilarities:{영상:0.99}},profile);
+  }
+
+  it("hides percentages only for disjoint bands", () => {
+    expect(card([{conditions:[condition]}])).toMatchObject({eligibilityStatus:"fail",percent:undefined});
+    expect(card([{conditions:[{...condition,value:[19,40]}]}]).age?.reason).toContain("확인 필요");
+    expect(card([{conditions:[{...condition,value:[40,null]}]}]).age?.reason).toContain("충족");
+    expect(card([{conditions:[condition]}],0.74).percent).toBe(79);
+  });
+
+  it("keeps OR alternatives, exceptions, invalid or conflicting facts open", () => {
+    for (const other of [{...condition,value:[41,49]}, {...condition,field:"region"},
+      {...condition,negate:true}, {...condition,value:[45,18]}]) {
+      expect(card([{conditions:[condition,other]}]).percent).toBe(79);
+    }
+    expect(card([{conditions:[condition]}],1,["군 복무 연장"]).percent).toBe(79);
+    expect(card([{conditions:[condition]}],1,[],"지원 연령: 만 40세 이상").percent).toBe(79);
+    expect(card([{conditions:[condition]}, {conditions:[{...condition,field:"region"}]}]).percent).toBeUndefined();
   });
 });

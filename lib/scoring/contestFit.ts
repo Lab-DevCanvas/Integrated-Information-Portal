@@ -17,6 +17,16 @@ function explicitValue(text: string, pattern: RegExp) {
   return values.size === 1 ? [...values][0] : undefined;
 }
 
+// Fixed anchors keep the same score across pages. Most observed similarities
+// lie near 0.60. Reserve 80+ for explicit tasks or tracks.
+export function similarityPoints(value: number) {
+  if (value <= 0.5) return 0;
+  if (value <= 0.57) return Math.max(1, Math.round((value - 0.5) * 100));
+  if (value <= 0.65) return Math.round(7 + (value - 0.57) * 600);
+  if (value <= 0.70) return Math.round(55 + (value - 0.65) * 200);
+  return Math.min(79, Math.round(65 + (value - 0.70) * 100));
+}
+
 export function contestFit(profile: UserProfile | null, opportunity: Opportunity, best?: {interest: string; tier: string; points: number}): ContestFit | undefined {
   if (!profile) return;
   const interests = selectedInterests(profile);
@@ -29,7 +39,7 @@ export function contestFit(profile: UserProfile | null, opportunity: Opportunity
   for (const interest of interests) {
     const similarity = opportunity.interestSimilarities?.[interest];
     if (typeof similarity !== "number" || !Number.isFinite(similarity) || similarity < -1 || similarity > 1) continue;
-    const points = similarity <= 0.5 ? 0 : Math.min(79, Math.max(1, Math.round((similarity - 0.5) * 250)));
+    const points = similarityPoints(similarity);
     if (!field || points > field.points) field = {interest, points, tier: "내용 유사도"};
   }
   const reason = field && (field.points === 0
