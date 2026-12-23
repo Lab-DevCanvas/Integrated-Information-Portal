@@ -20,9 +20,8 @@ export function isExpired(isoDate: string): boolean {
   return daysUntil(isoDate) < 0;
 }
 
-export function formatDday(isoDate: string, isAlwaysOpen?: boolean): string {
+export function formatDday(isoDate: string, isAlwaysOpen?: boolean, d = daysUntil(isoDate)): string {
   if (isAlwaysOpen) return "상시";
-  const d = daysUntil(isoDate);
   if (!Number.isFinite(d)) return "마감일 미상";
   if (d < 0) return "마감";
   if (d === 0) return "오늘 마감";

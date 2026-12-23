@@ -6,6 +6,7 @@ import { getProfileCompletion } from "@/lib/profile";
 import type { Opportunity, ScoreResult, UserProfile } from "@/lib/types";
 
 interface Props {
+  generatedAt: number;
   profile: UserProfile | null;
   total: number | null;
   signedIn: boolean;
@@ -13,12 +14,11 @@ interface Props {
   newTodayCount: number | null;
 }
 
-function formatToday(): string {
-  const d = new Date();
-  return `${d.getFullYear()}.${String(d.getMonth() + 1).padStart(2, "0")}.${String(d.getDate()).padStart(2, "0")}`;
+function formatToday(generatedAt: number): string {
+  return new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Seoul" }).format(generatedAt).replaceAll("-", ".");
 }
 
-export function DashboardHero({ profile, scored, newTodayCount, total, signedIn }: Props) {
+export function DashboardHero({ generatedAt, profile, scored, newTodayCount, total, signedIn }: Props) {
   const completion = profile ? getProfileCompletion(profile) : null;
   const completionPercent = Math.round((completion?.percent ?? 0) * 100);
 
@@ -47,7 +47,7 @@ export function DashboardHero({ profile, scored, newTodayCount, total, signedIn 
       <div className="relative grid gap-8 lg:grid-cols-[1fr_320px] lg:items-start">
         <div>
           <p className="text-xs font-bold tracking-widest text-indigo-600 uppercase dark:text-indigo-400">
-            FOR YOU · {formatToday()}
+            FOR YOU · {formatToday(generatedAt)}
           </p>
 
           <h1 className="mt-3 text-3xl leading-tight font-extrabold text-slate-900 sm:text-4xl dark:text-slate-50">

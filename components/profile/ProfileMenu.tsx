@@ -24,7 +24,8 @@ export function ProfileMenu() {
   const savedIds = useAppStore((s) => s.savedIds);
   const applyPlanIds = useAppStore((s) => s.applyPlanIds);
 
-  const allOpportunities = useAllOpportunities(!!account);
+  const workspace = useAppStore(s => s.workspaceStatus);
+  const allOpportunities = useAllOpportunities(!!account && workspace !== "loading");
   const isLoading = useIsLoadingOpportunities();
 
   const [open, setOpen] = useState(false);

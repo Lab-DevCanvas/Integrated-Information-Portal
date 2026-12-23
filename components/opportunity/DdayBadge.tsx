@@ -1,8 +1,16 @@
+"use client";
+
+import { createContext, useContext } from "react";
 import { daysUntil, formatDday } from "@/lib/mock/dateHelpers";
 
+// Public home snapshots have the same Korean calendar day during SSR and hydration.
+export const HomeDate = createContext<number | null>(null);
+
 export function DdayBadge({ applyEndDate, isAlwaysOpen }: { applyEndDate: string; isAlwaysOpen?: boolean }) {
-  const label = formatDday(applyEndDate, isAlwaysOpen);
-  const remaining = daysUntil(applyEndDate);
+  const timestamp = useContext(HomeDate);
+  const remaining = timestamp === null ? daysUntil(applyEndDate) :
+    Math.floor(Date.parse(applyEndDate.slice(0, 10)) / 86400000) - Math.floor((timestamp + 9 * 3600000) / 86400000);
+  const label = formatDday(applyEndDate, isAlwaysOpen, remaining);
   const urgent = !isAlwaysOpen && remaining >= 0 && remaining <= 3;
 
   return (
