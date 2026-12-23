@@ -4,9 +4,17 @@ import { listCategories, listActivities, type ActivityDTO } from "./api/crawling
 import { allowedCrawlingRoute } from "./api/crawlingProxy";
 
 describe("공고 탐색 분류", () => {
-  it("6개 대분류와 서로 다른 45개 중분류를 제공한다", () => {
+  it("6개 대분류와 서로 다른 51개 중분류를 제공한다", () => {
     expect(catalog).toHaveLength(6);
-    expect(new Set(catalog.flatMap(g => g.sub_categories.map(s => s.code))).size).toBe(45);
+    expect(new Set(catalog.flatMap(g => g.sub_categories.map(s => s.code))).size).toBe(51);
+  });
+  it("새 분류를 찾고 행사 운영 인력은 참여 행사에서 제외한다", () => {
+    const codes = (category: string, title: string) =>
+      discoveryFields({ category, title } as ActivityDTO).subCategories;
+    expect(codes("youth-policy", "청년센터 운영")).toContain("POLICY_SPACE");
+    expect(codes("activity", "청년 강연")).toContain("ACTIVITY_LECTURE");
+    expect(codes("activity", "박람회 스태프 모집")).not.toContain("ACTIVITY_EVENT");
+    expect(codes("activity", "클라우드 교육")).toContain("EDUCATION_TECH");
   });
   it("서버 분류 우선, 구버전에서는 제목과 기존 유형을 활용한다", () => {
     const item = { title: "AI 해커톤", category: "activity" } as ActivityDTO;

@@ -26,9 +26,14 @@ export const catalog = [
         "pattern": "디자인|콘텐츠|영상|필름메이커|브랜딩|웹툰|포스터|ucc|사진|숏폼|캐릭터|쇼츠|미술|그림|미디어|일러스트|시나리오|단편영화|영상제|카드뉴스|만화|애니메이션|로고|캘리그라피|작품공모|릴스|표어|슬로건"
       },
       {
+        "code": "CONTEST_SPORTS",
+        "label": "스포츠·체육 대회",
+        "pattern": "(?:스포츠|체육|축구|풋살|농구|야구|배드민턴|테니스|태권도|수영)(?:경기|대회|리그|선수권|경진)|마라톤대회|체육대회"
+      },
+      {
         "code": "CONTEST_ARTS",
         "label": "예술·공연·음악",
-        "pattern": "콩쿠르|오디션|공연팀|음악경연|가요제|안무공모|작곡공모|미술대전"
+        "pattern": "콩쿠르|콩쿨|국악|무용|버스킹|오디션|공연팀|음악경연|가요제|안무공모|작곡공모|미술대전"
       },
       {
         "code": "CONTEST_WRITING",
@@ -64,7 +69,17 @@ export const catalog = [
       {
         "code": "ACTIVITY_EVENT",
         "label": "행사·포럼·컨퍼런스",
-        "pattern": "컨퍼런스|콘퍼런스|포럼|페스타|축제|토론회|심포지엄|페스티벌"
+        "pattern": "컨퍼런스|콘퍼런스|포럼|페스타|축제|토론회|심포지엄|페스티벌|웨비나|세미나|박람회|토크콘서트|컨벤션|엑스포|워크숍|워크샵"
+      },
+      {
+        "code": "ACTIVITY_LECTURE",
+        "label": "강연·특강·클래스",
+        "pattern": "특강|강연|강의|원데이클래스|마스터클래스|오픈클래스"
+      },
+      {
+        "code": "ACTIVITY_PANEL",
+        "label": "기획단·참여단·모니터링단",
+        "pattern": "기획단|참여단|모니터링단|모니터단|자문단|심사단|평가단|참여위원"
       },
       {
         "code": "ACTIVITY_GROWTH",
@@ -105,7 +120,7 @@ export const catalog = [
       {
         "code": "EDUCATION_TECH",
         "label": "AI·SW·데이터",
-        "pattern": "인공지능|데이터|소프트웨어|개발|코딩|(?<![a-z])(ai|sw)(?![a-z])"
+        "pattern": "인공지능|데이터|소프트웨어|클라우드|파이썬|정보보안|사이버보안|풀스택|백엔드|프론트엔드|머신러닝|딥러닝|개발|코딩|(?<![a-z])(ai|sw)(?![a-z])"
       },
       {
         "code": "EDUCATION_JOB",
@@ -125,7 +140,7 @@ export const catalog = [
       {
         "code": "EDUCATION_EXAM",
         "label": "자격증·시험",
-        "pattern": "자격증|시험대비|자격시험"
+        "pattern": "자격증|시험대비|자격시험|국가자격|과정평가형"
       },
       {
         "code": "EDUCATION_LANGUAGE",
@@ -141,7 +156,7 @@ export const catalog = [
       {
         "code": "JOB_RECRUIT",
         "label": "신입·일반채용",
-        "pattern": "신입|경력무관|공채|수시채용|정규직"
+        "pattern": "신입|경력무관|공채|수시채용|정규직|계약직|정기채용"
       },
       {
         "code": "JOB_INTERN",
@@ -215,6 +230,16 @@ export const catalog = [
         "pattern": "취업|구직|직업훈련|일자리|고용지원|지원고용"
       },
       {
+        "code": "POLICY_CULTURE",
+        "label": "문화·예술·여가 지원",
+        "pattern": "문화(?:예술|활동|생활|누리|이용|향유|비지원|패스)|예술(?:인|활동|지원|창작)|여가지원|스포츠강좌|체육활동|공연관람"
+      },
+      {
+        "code": "POLICY_SPACE",
+        "label": "청년공간·센터",
+        "pattern": "청년(?:활동|문화|복합|지원)?(?:센터|공간|카페|라운지|허브|마루)(?:운영|조성|설치|이용|개소|대관|활성화|$)"
+      },
+      {
         "code": "POLICY_HEALTH",
         "label": "건강·심리지원",
         "pattern": "건강|심리|자살예방|의료지원|의료비|의료급여|수술지원|장기요양|질환예방|치료비|진료비"
@@ -256,6 +281,11 @@ export const catalog = [
         "pattern": "산학협력|연구과제|공동연구"
       },
       {
+        "code": "STARTUP_SUPPORT",
+        "label": "창업지원·기업육성",
+        "pattern": "창업(?:지원(?!센터|기관|단)|활성화|육성|보육센터운영)|(?:스타트업|창업기업|창업가|창업자|벤처기업)(?:모집|지원|육성|발굴|성장)"
+      },
+      {
         "code": "STARTUP_SPACE",
         "label": "창업공간·멘토링",
         "pattern": "입주|창업공간|멘토링|컨설팅"
@@ -275,17 +305,19 @@ export function discoveryFields(item: ActivityDTO) {
  const text=(item.title ?? "").replace(/\s+/g,"");
  let main=legacyMain[item.category] ?? "POLICY";
  if(main==="ACTIVITY"){
-  if(/공모전|경진대회|해커톤|아이디어톤|콩쿠르|공개오디션/.test(text)) main="CONTEST";
+  if(/공모전|경진대회|해커톤|아이디어톤|콩쿠르|콩쿨|공개오디션/.test(text)) main="CONTEST";
   else if(!/서포터|홍보대사|체험단|리뷰어|기자단|봉사단|동아리/.test(text)){
    if(/장학금|장학생|학업지원금|학비보조/.test(text)) main="POLICY";
    else if(rules.some(r=>r.code.startsWith("JOB_") && r.test.test(text))) main="JOB";
    else if(/창업|사업화|산학협력|연구과제|기술개발|연구개발|r&d/i.test(text)) main="STARTUP";
-   else if(/교육|부트캠프|연수|아카데미|강좌|전문가양성과정/.test(text)) main="EDUCATION";
+   else if(/특강|강연|기획단|참여단|모니터링단/.test(text)) main="ACTIVITY";
+   else if(/국가자격|과정평가형|교육|부트캠프|연수|아카데미|강좌|전문가양성과정/.test(text)) main="EDUCATION";
   }
  } else if(main==="POLICY" && /창업|사업화|산학협력|연구과제|기술개발|연구개발|r&d/i.test(text)) main="STARTUP";
  const hint:Record<string,string>={housing:"주택",scholarship:"장학금",internship:"인턴"};
  const input=[text,item.title,hint[item.category]].join(" ");
- const codes=rules.filter(r=>r.code.startsWith(main+"_") && r.test.test(input)).map(r=>r.code);
+ const staff=/스태프|스탭|운영요원|행사요원/.test(text);
+ const codes=rules.filter(r=>r.code.startsWith(main+"_") && r.test.test(input) && !(staff && r.code==="ACTIVITY_EVENT")).map(r=>r.code);
  return {mainCategory:main,subCategories:codes.filter(c=>c!=="POLICY_GENERAL" || !codes.includes("POLICY_WELFARE"))};
 }
 
