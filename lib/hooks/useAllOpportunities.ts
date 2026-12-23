@@ -9,17 +9,17 @@ import type { Opportunity } from "../types";
  * list until the fetch resolves. Pair with useCrawledStatus() to tell "still loading" apart from
  * "loaded but genuinely empty" wherever an empty list would otherwise render a "no data" message.
  */
-export function useAllOpportunities(): Opportunity[] {
+export function useAllOpportunities(enabled = true): Opportunity[] {
   const crawledOpportunities = useAppStore((s) => s.crawledOpportunities);
   const crawledStatus = useAppStore((s) => s.crawledStatus);
   const loadCrawledOpportunities = useAppStore((s) => s.loadCrawledOpportunities);
 
   useEffect(() => {
-    if (crawledStatus === "idle") void loadCrawledOpportunities();
-  }, [crawledStatus, loadCrawledOpportunities]);
+    if (enabled && crawledStatus === "idle") void loadCrawledOpportunities();
+  }, [enabled, crawledStatus, loadCrawledOpportunities]);
 
   const profile = useAppStore(s => s.profile);
-  return useInterestSimilarities(crawledOpportunities, profile);
+  return useInterestSimilarities(crawledOpportunities, enabled ? profile : null);
 }
 
 /** True while the crawling-backend fetch hasn't resolved yet (not yet started, or in flight). */

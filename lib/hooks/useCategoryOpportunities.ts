@@ -1,3 +1,5 @@
+import { browseCards } from "../api/crawlingClient";
+import { mapActivityToOpportunity } from "../api/mapActivityToOpportunity";
 import { useEffect, useState } from "react";
 import { fetchCategoryOpportunities } from "../api/fetchCategoryOpportunities";
 import type { Opportunity } from "../types";
@@ -12,20 +14,31 @@ interface CategoryState {
   backgroundError: string;
 }
 
-export function useCategoryOpportunities(source: string, periodStatus: string, mainCategory = "", subCodes = "", enabled = true) {
+export function useCategoryOpportunities(source: string, periodStatus: string, mainCategory = "", subCodes = "", page: number = 0, includeExpired = false) {
   const [retry, setRetry] = useState(0);
-  const key = JSON.stringify([source, periodStatus, mainCategory, subCodes, retry]);
+  const [labels, setLabels] = useState<Record<string, string>>({});
+  const key = JSON.stringify([source, periodStatus, mainCategory, subCodes, retry, page, includeExpired]);
   const [state, setState] = useState<CategoryState>({ key: "", items: [], total: 0, loadingMore: false, error: "", backgroundError: "" });
   useEffect(() => {
-    if (!enabled) return;
     const controller = new AbortController();
     let receivedFirstPage = false;
-    fetchCategoryOpportunities({ source, periodStatus, mainCategory, subCategories: subCodes ? subCodes.split(",") : [] }, controller.signal, ({ items, total, complete }) => {
+    const request = page ? browseCards({
+      page, main: mainCategory, subs: subCodes ? subCodes.split(",") : [], includeExpired,
+    }, controller.signal).then(result => {
+      if (controller.signal.aborted) return;
+      const items = result.items.map(mapActivityToOpportunity);
+      setLabels(result.categories);
+      setState({ key, items, total: result.total, loadingMore: false, error: "", backgroundError: "" });
+      useAppStore.setState(state => ({
+        crawledOpportunities: [...new Map([...items, ...state.crawledOpportunities].map(item => [item.id, item])).values()],
+      }));
+    }) : fetchCategoryOpportunities({ source, periodStatus, mainCategory, subCategories: subCodes ? subCodes.split(",") : [] }, controller.signal, ({ items, total, complete }) => {
       if (controller.signal.aborted) return;
       receivedFirstPage = true;
       setState({ key, items, total, loadingMore: !complete, error: "", backgroundError: "" });
       useAppStore.setState((state) => ({ crawledOpportunities: [...new Map([...state.crawledOpportunities, ...items].map((item) => [item.id, item])).values()] }));
-    }).catch(() => {
+    });
+    request.catch(() => {
       if (controller.signal.aborted) return;
       if (receivedFirstPage) {
         setState((current) => current.key === key ? {
@@ -37,9 +50,10 @@ export function useCategoryOpportunities(source: string, periodStatus: string, m
       }
     });
     return () => controller.abort();
-  }, [source, periodStatus, mainCategory, subCodes, key, enabled]);
-  const current = enabled && state.key === key;
+  }, [source, periodStatus, mainCategory, subCodes, key, page, includeExpired]);
+  const current = state.key === key;
   return {
+    labels,
     items: current ? state.items : [],
     total: current ? state.total : 0,
     loading: !current,

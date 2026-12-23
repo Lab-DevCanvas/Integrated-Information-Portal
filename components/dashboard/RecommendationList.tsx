@@ -11,10 +11,11 @@ import type { PresentedOpportunity } from "@/lib/scoring/presentation";
 interface Props {
   items: PresentedOpportunity[];
   pageSize?: number;
+  onMore?: () => void;
   isLoading?: boolean;
 }
 
-export function RecommendationList({ items, pageSize = 8, isLoading = false }: Props) {
+export function RecommendationList({ items, pageSize = 8, onMore, isLoading = false }: Props) {
   const [visible, setVisible] = useState(pageSize);
 
   if (items.length === 0) {
@@ -37,6 +38,11 @@ export function RecommendationList({ items, pageSize = 8, isLoading = false }: P
           key={item.opportunity.id} {...item}
         />
       ))}
+      {visible >= items.length && onMore && (
+        <div className="pt-2 text-center">
+          <Button variant="secondary" onClick={() => { setVisible(v => v + pageSize); onMore(); }}>더보기</Button>
+        </div>
+      )}
       {visible < items.length && (
         <div className="pt-2 text-center">
           <Button variant="secondary" onClick={() => setVisible((v) => v + pageSize)}>

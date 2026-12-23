@@ -10,7 +10,7 @@ export function useScoredOpportunities(source?: Opportunity[]) {
   const profile = useAppStore((s) => s.profile);
   const savedIds = useAppStore((s) => s.savedIds);
   const hasHydrated = useAppStore((s) => s._hasHydrated);
-  const allOpportunities = useAllOpportunities();
+  const allOpportunities = useAllOpportunities(!!profile && !source);
   const list = source ?? allOpportunities;
 
   return useMemo(() => {

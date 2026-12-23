@@ -132,3 +132,42 @@ export async function getActivityById(id: string): Promise<ActivityDTO | null> {
   }
   return (await res.json()) as ActivityDTO;
 }
+
+
+export interface HomeFeed {
+  latest: ActivityListResponse;
+  today: ActivityListResponse;
+}
+
+export interface BrowsePage extends ActivityListResponse {
+  page: number;
+  page_size: number;
+  categories: Record<string, string>;
+}
+
+async function readFeed<T>(url: URL, signal: AbortSignal): Promise<T> {
+  const res = await doFetch(url.toString(), signal);
+  if (!res.ok) throw new CrawlingApiError(`공고 조회 실패 (${res.status})`, res.status);
+  return res.json();
+}
+
+export function fetchHome(signal: AbortSignal) {
+  return readFeed<HomeFeed>(apiUrl("/activities/home"), signal);
+}
+
+export function browseCards(params: {
+  page: number;
+  main?: string;
+  subs?: string[];
+  includeExpired?: boolean;
+  todayOnly?: boolean;
+}, signal: AbortSignal) {
+  const url = apiUrl("/activities/browse");
+  url.searchParams.set("page", String(params.page));
+  url.searchParams.set("page_size", "20");
+  if (params.main) url.searchParams.set("main_category", params.main);
+  for (const sub of params.subs ?? []) url.searchParams.append("sub_categories", sub);
+  if (params.includeExpired) url.searchParams.set("include_expired", "true");
+  if (params.todayOnly) url.searchParams.set("today_only", "true");
+  return readFeed<BrowsePage>(url, signal);
+}

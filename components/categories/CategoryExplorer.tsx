@@ -1,13 +1,13 @@
 "use client";
 
-import { useEffect, useMemo, useState, type SetStateAction } from "react";
+import { useMemo, useState, type SetStateAction } from "react";
 import { ChevronDown, ChevronUp, LayoutGrid, RotateCcw, Search, X } from "lucide-react";
 import { CategoryResultList } from "./CategoryResultList";
 import { Chip } from "@/components/ui/Chip";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { LoadingState } from "@/components/ui/LoadingState";
 import { catalog, legacyMain } from "@/lib/discovery";
-import { listCategories, type CategoryGroup } from "@/lib/api/crawlingClient";
+import type { CategoryGroup } from "@/lib/api/crawlingClient";
 import { EXPERIENCE_LEVELS, REGIONS } from "@/lib/constants";
 import { useCategoryResults } from "@/lib/hooks/useCategoryResults";
 import { useCategoryOpportunities } from "@/lib/hooks/useCategoryOpportunities";
@@ -15,7 +15,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useAppStore } from "@/lib/store/useAppStore";
 import type { CategoryId, ExperienceLevel, RegionCode } from "@/lib/types";
 
-type SortMode = "score" | "deadline" | "benefit" | "created" | "popularity" | "portfolio";
+type SortMode = "recent" | "score" | "deadline" | "benefit" | "created" | "popularity" | "portfolio";
 type DeadlineWindow = "all" | "7" | "30" | "90";
 
 
@@ -37,15 +37,6 @@ interface Props {
   initialCategoryIds?: CategoryId[];
 }
 
-function useLocalResults(loaded: ReturnType<typeof useCategoryOpportunities>["items"], main: string, subKey: string) {
-  return useMemo(() => {
-    if (!main) return loaded;
-    const codes = subKey.split(",");
-    return loaded.filter(item => item.mainCategory === main &&
-      (!subKey || item.subCategories?.some(code => codes.includes(code))));
-  }, [loaded, main, subKey]);
-}
-
 export function CategoryExplorer({ initialCategoryIds = EMPTY_FILTER }: Props) {
   const profile = useAppStore((s) => s.profile);
   const savedIds = useAppStore((s) => s.savedIds);
@@ -64,20 +55,9 @@ export function CategoryExplorer({ initialCategoryIds = EMPTY_FILTER }: Props) {
   function arraySetter<T extends string>(key: string, value: T[]) {
     return (next: SetStateAction<T[]>) => updateQuery(key, (typeof next === "function" ? next(value) : next).join(","));
   }
-  const [response, setRemote] = useState<CategoryGroup[] | null>(null);
-  const remote = response ?? [];
-  useEffect(() => {
-    const controller = new AbortController();
-    listCategories(controller.signal).then(groups => {
-      if (!controller.signal.aborted) setRemote(groups);
-    }).catch(() => { if (!controller.signal.aborted) setRemote([]); });
-    return () => controller.abort();
-  }, []);
-  const groups: CategoryGroup[] = remote.length ? remote : catalog;
   const selected = query.get("main_category") ?? legacyMain[query.get("categories")?.split(",")[0] ?? initialCategoryIds[0]] ?? "";
-  const group = groups.find(g => g.code === selected);
-  const main = group?.code ?? "";
-  const subs = group?.sub_categories.filter(sub => query.getAll("sub_categories").includes(sub.code)).map(sub => sub.code) ?? [];
+  const main = catalog.find(g => g.code === selected)?.code ?? "";
+  const subs = query.getAll("sub_categories").filter(code => main && code.startsWith(main + "_") && /^[A-Z0-9_]+$/.test(code));
   const subKey = subs.join(",");
   function choose(code: string, values: string[] = []) {
     const next = new URLSearchParams(query.toString());
@@ -98,12 +78,28 @@ export function CategoryExplorer({ initialCategoryIds = EMPTY_FILTER }: Props) {
   const setEligibleOnly = (value: boolean) => updateQuery("eligible", String(value));
   const keyword = query.get("q") ?? "";
   const setKeyword = (value: string) => updateQuery("q", value);
-  const sortMode = (query.get("sort") ?? "score") as SortMode;
+  const sortMode = (query.get("sort") ?? "recent") as SortMode;
   const setSortMode = (value: SortMode) => updateQuery("sort", value);
   const includeExpired = query.get("include_expired") === "true";
-  const { items: loaded, loading: isLoading, loadingMore, error, backgroundError, retry } =
-    useCategoryOpportunities("", "", remote.length ? main : "", remote.length ? subKey : "", response !== null || !main);
-  const allOpportunities = useLocalResults(loaded, remote.length ? "" : main, subKey);
+  const paged = sortMode === "recent" && !regions.length && !experienceLevels.length &&
+    deadlineWindow === "all" && !eligibleOnly && !keyword.trim();
+  const requested = Number(query.get("page"));
+  const page = paged && Number.isSafeInteger(requested) && requested > 0 && requested <= 100000 ? requested : 1;
+  const { items: allOpportunities, labels, total, loading: isLoading, loadingMore, error, backgroundError, retry } =
+    useCategoryOpportunities("", "", main, subKey, paged ? page : 0, paged && includeExpired);
+  const groups: CategoryGroup[] = Object.keys(labels).length ? catalog.map(g => ({
+    code: g.code, label: labels[g.code] ?? g.label,
+    sub_categories: Object.entries(labels).filter(([code]) => code.startsWith(g.code + "_"))
+      .map(([code, label]) => ({ code, label })),
+  })) : catalog;
+  const group = groups.find(g => g.code === main);
+  const pages = Math.max(1, Math.ceil(total / 20));
+  function goToPage(target: number) {
+    const next = new URLSearchParams(query.toString());
+    next.set("page", String(target));
+    router.push(`${pathname}?${next}`, { scroll: false });
+    document.getElementById("category-results")?.scrollIntoView();
+  }
   const [showAdvanced, setShowAdvanced] = useState(false);
 
   function toggleRegion(id: RegionCode) {
@@ -119,15 +115,15 @@ export function CategoryExplorer({ initialCategoryIds = EMPTY_FILTER }: Props) {
     main !== (legacyMain[initialCategoryIds[0]] ?? "") || subs.length > 0 ||
     typeIds.length > 0 ||
     keyword.trim() !== "" ||
-    advancedActive;
+    advancedActive || sortMode !== "recent" || page > 1;
 
   function resetFilters() {
     router.push(pathname, { scroll: false });
   }
 
-  const items = useCategoryResults({ allOpportunities, categoryIds: EMPTY_FILTER, typeIds, regions, experienceLevels, deadlineWindow, keyword, profile, savedIds, eligibleOnly, includeExpired, sortMode });
+  const items = useCategoryResults({ allOpportunities, categoryIds: EMPTY_FILTER, typeIds, regions, experienceLevels, deadlineWindow, keyword, profile, savedIds, eligibleOnly, includeExpired: paged || includeExpired, sortMode });
 
-  const listKey = JSON.stringify([pathname, main, subKey, typeIds, regions, experienceLevels, deadlineWindow, eligibleOnly, keyword, sortMode, includeExpired]);
+  const listKey = JSON.stringify([pathname, page, main, subKey, typeIds, regions, experienceLevels, deadlineWindow, eligibleOnly, keyword, sortMode, includeExpired]);
 
   return (
     <div className="space-y-6">
@@ -197,7 +193,6 @@ export function CategoryExplorer({ initialCategoryIds = EMPTY_FILTER }: Props) {
                   );
                 })}
               </div>
-              {!remote.length && <p className="mt-2 text-xs text-slate-500">제목과 기존 분류를 기준으로 표시합니다.</p>}
             </div>
           )}
         </div>
@@ -280,14 +275,15 @@ export function CategoryExplorer({ initialCategoryIds = EMPTY_FILTER }: Props) {
         </div>
       </div>
 
-      <div className="flex items-center justify-between">
-        <p role="status" className="text-sm font-semibold text-slate-700 dark:text-slate-300">{isLoading ? "불러오는 중…" : error ? "조회 실패" : `${loadingMore || backgroundError ? "불러온 결과" : "전체"} ${items.length.toLocaleString()}건`}</p>
+      <div id="category-results" className="flex scroll-mt-20 items-center justify-between">
+        <p role="status" className="text-sm font-semibold text-slate-700 dark:text-slate-300">{isLoading ? "불러오는 중…" : error ? "조회 실패" : `${loadingMore || backgroundError ? "불러온 결과" : "전체"} ${(paged ? total : items.length).toLocaleString()}건`}</p>
         <select
           aria-label="정렬"
           value={sortMode}
           onChange={(e) => setSortMode(e.target.value as SortMode)}
           className="rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs text-slate-600 focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300"
         >
+          <option value="recent">최근 확인순</option>
           <option value="score">적합도순</option>
           <option value="deadline">마감임박순</option>
           <option value="benefit">혜택큰순</option>
@@ -310,7 +306,16 @@ export function CategoryExplorer({ initialCategoryIds = EMPTY_FILTER }: Props) {
           <EmptyState icon={LayoutGrid} title={backgroundError ? "불러온 공고 중 조건에 맞는 기회가 없어요" : "조건에 맞는 기회가 없어요"} description={backgroundError ? "나머지 공고를 다시 불러오거나 필터를 조정해보세요." : "필터나 검색어를 조정해보세요."} />
         )
       ) : (
-        <CategoryResultList key={listKey} items={items} loadingMore={loadingMore} backgroundError={backgroundError} />
+        <CategoryResultList paged={paged} key={listKey} items={items} loadingMore={loadingMore} backgroundError={backgroundError} />
+      )}
+      {paged && !isLoading && !error && (pages > 1 || page > 1) && (
+        <nav aria-label="공고 페이지" className="flex items-center justify-center gap-4 py-4 text-sm">
+          <button className="rounded-lg border px-4 py-2 disabled:opacity-40" disabled={page <= 1}
+            onClick={() => goToPage(Math.min(pages, page - 1))}>이전 페이지</button>
+          <span aria-live="polite">{page > pages ? "페이지 없음" : `${page} / ${pages}`}</span>
+          <button className="rounded-lg border px-4 py-2 disabled:opacity-40" disabled={page >= pages}
+            onClick={() => goToPage(page + 1)}>다음 페이지</button>
+        </nav>
       )}
     </div>
   );

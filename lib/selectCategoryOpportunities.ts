@@ -51,6 +51,8 @@ export function selectCategoryOpportunities({ allOpportunities, categoryIds, typ
   }
 
   switch (sortMode) {
+    case "recent":
+      break;
     case "deadline":
       scored.sort((a, b) => {
         const aAlways = a.opportunity.isAlwaysOpen ? 1 : 0;

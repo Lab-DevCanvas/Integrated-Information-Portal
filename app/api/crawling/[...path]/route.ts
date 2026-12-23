@@ -7,7 +7,7 @@ async function forward(request: Request, { params }: { params: Promise<{ path: s
   if (!access) return Response.json({ detail: "지원하지 않는 경로입니다." }, { status: 404 });
   const url = new URL(`/${path.map(encodeURIComponent).join("/")}`, getCrawlingApiBaseUrl());
   const incoming = new URL(request.url);
-  for (const key of ["source", "category", "main_category", "period_status", "page", "page_size"]) {
+  for (const key of ["source", "category", "main_category", "period_status", "page", "page_size", "include_expired", "today_only"]) {
     const value = incoming.searchParams.get(key);
     if (value !== null) url.searchParams.set(key, value);
   }
