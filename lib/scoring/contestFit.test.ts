@@ -132,3 +132,24 @@ describe("location and participation preferences", () => {
     expect(contestPresentation({...item,description:"지원 연령: 만 19~24세"},user).fit).toBeUndefined();
   });
 });
+
+describe("in-person participation", () => {
+  const fit = (mode: string, available: string[] = [], preferred: string[] = []) =>
+    contestPresentation({...opportunity, description: "활동 방식: " + mode + "\n활동 지역: 서울"}, {
+      ...profile, accountProfile: {...online.accountProfile,
+        eligibility_facts: {residence_regions: ["BUSAN"], activity_regions: available},
+        preferences: {interest_regions: preferred}},
+    }).fit;
+
+  it("prioritizes explicit travel choices over interest and residence", () => {
+    expect(fit("대면", ["SEOUL"], ["BUSAN"])?.percent).toBe(68);
+    expect(fit("대면", [], ["SEOUL"])?.percent).toBe(68);
+    expect(fit("대면", ["NATIONWIDE"])?.percent).toBe(60);
+  });
+  it("discounts residence for hybrid events and ignores it for remote or unknown formats", () => {
+    expect(fit("대면")?.percent).toBe(53);
+    expect(fit("온·오프라인 병행")?.percent).toBe(56);
+    expect(fit("온라인", ["BUSAN"])?.percent).toBe(60);
+    expect(fit("미정")?.percent).toBe(60);
+  });
+});

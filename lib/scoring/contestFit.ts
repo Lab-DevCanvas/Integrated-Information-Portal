@@ -42,7 +42,11 @@ export function contestFit(profile: UserProfile | null, opportunity: Opportunity
   if (interests.length) checks.push({label: "관심 분야", weight: 60, value: field ? field.points / 100 : undefined});
 
   const preferred = mappedRegions(regions);
-  const useRegion = preferred.length > 0 && !preferred.includes("전국");
+  const facts = profile.accountProfile?.eligibility_facts;
+  const event = opportunity.categoryId === "contest" || opportunity.categoryId === "activity";
+  const available = event ? mappedRegions(facts?.activity_regions) : [];
+  const home = event ? mappedRegions(facts?.residence_regions) : [];
+  const useRegion = preferred.length + available.length + home.length > 0;
   const useMode = mode && mode !== "NO_PREFERENCE";
   const evidence = useMode || useRegion ? activityPreferences(opportunity) : undefined;
   if (useMode) {
@@ -53,12 +57,22 @@ export function contestFit(profile: UserProfile | null, opportunity: Opportunity
       !/아님|아니|선택|면제|불필요|대체 가능/.test(line));
     checks.push({label: mandatoryFinal ? "활동 방식 (본선·결선 현장 참여 필수)" : "활동 방식" + (raw ? " (" + raw + ")" : ""), weight: 25, value: mandatoryFinal ? 0 : resolved ? Number(resolved === mode) : undefined});
   }
-  if (useRegion && evidence?.regions.length) {
+  if (useRegion && evidence?.regions.length && !evidence.regions.includes("전국") && evidence.mode !== "ONLINE") {
     const labels = evidence.regions;
-    const locationLabel = opportunity.categoryId === "government-policy" ? "정책 지역" :
-      opportunity.categoryId === "job" ? "근무 지역" : "활동 지역";
-    checks.push({label: locationLabel + " (" + labels.join(" · ") + ")", weight: 15,
-      value: Number(preferred.some(r => labels.includes(r)))});
+    const inPerson = evidence.mode === "OFFLINE" || evidence.mode === "HYBRID";
+    const useAvailable = inPerson && available.length > 0 && !available.includes("전국");
+    const useHome = inPerson && !available.length && !preferred.length;
+    const targets = useAvailable ? available : useHome ? home : preferred;
+    // Residence is a weak signal and must not produce a standalone 0% or 100%.
+    if (targets.length && !targets.includes("전국") && (!useHome || checks.some(c => c.value !== undefined))) {
+      const locationLabel = useAvailable ? "활동 가능 지역" : useHome ? "거주 지역" :
+        opportunity.categoryId === "government-policy" ? "정책 지역" :
+        opportunity.categoryId === "job" ? "근무 지역" : "활동 지역";
+      const weight = useHome ? 8 : 15;
+      checks.push({label: locationLabel + " (" + labels.join(" · ") + ")",
+        weight: event && evidence.mode === "HYBRID" ? weight / 2 : weight,
+        value: Number(targets.some(r => labels.includes(r)))});
+    }
   }
   // Missing preferences do not count as mismatches. Never replace a missing field score.
   if (interests.length && !field) return;
