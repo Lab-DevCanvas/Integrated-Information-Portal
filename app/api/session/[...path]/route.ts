@@ -5,6 +5,7 @@ const METHODS: Record<string, string[]> = {
   "auth/refresh": ["POST"],
   "auth/logout": ["POST"],
   "accounts/me": ["GET", "PATCH", "DELETE"],
+  "accounts/me/home": ["GET"],
   "accounts/me/profile": ["GET", "PUT", "DELETE"],
   "accounts/me/workspace": ["GET", "PUT"],
 };
@@ -27,6 +28,10 @@ async function forward(request: Request, { params }: { params: Promise<{ path: s
     if (value) headers.set(key, value);
   }
   const cookies = (request.headers.get("cookie") || "").split(";").map(c => c.trim()).filter(c => sessionCookie.test(c));
+  if (path === "accounts/me/home" && !headers.has("authorization") &&
+    !cookies.some(cookie => /^taco_(access|refresh)=.+/.test(cookie))) {
+    return new Response(null, { status: 204, headers: { "cache-control": "private, no-store" } });
+  }
   if (cookies.length) headers.set("cookie", cookies.join("; "));
   try {
     const upstream = await fetch(url, { method: request.method, headers, redirect: "manual", cache: "no-store",

@@ -1,5 +1,6 @@
 import { accountRequest, getProfile, type Account } from "@/lib/auth/client";
 import { useAppStore } from "@/lib/store/useAppStore";
+import { homeState, readMemberHome, type MemberHome } from "./memberHome";
 import { projectProfile } from "./profile";
 import type { ChatConversation } from "@/lib/types";
 interface WorkspaceData { savedIds: string[]; applyPlanIds: string[]; conversations: ChatConversation[] }
@@ -14,16 +15,32 @@ let stopSync: (() => void) | null = null;
 function clear() {
   epoch++; stopSync?.(); stopSync = null; operations.abort(); operations = new AbortController(); retry = null; unsubscribe?.(); unsubscribe = null; clearTimeout(timer);
   for (const controller of Object.values(useAppStore.getState().pendingChats)) controller.abort();
-  useAppStore.setState({ profile: null, savedIds: [], applyPlanIds: [], compareIds: [], conversations: [], activeConversationId: null, pendingChats: {}, pendingProgress: {}, accountId: null, workspaceStatus: "idle", workspaceError: null });
+  useAppStore.setState({ homeScores: null, profile: null, savedIds: [], applyPlanIds: [], compareIds: [], conversations: [], activeConversationId: null, pendingChats: {}, pendingProgress: {}, accountId: null, workspaceStatus: "idle", workspaceError: null });
 }
 export function disconnectWorkspace() { clear(); }
 function snapshot(): WorkspaceData {
   const state = useAppStore.getState();
   return { savedIds: state.savedIds, applyPlanIds: state.applyPlanIds, conversations: state.conversations };
 }
-export async function connectWorkspace(account: Account) {
+export async function refreshRecommendations(account: Account, revision: string) {
+  const current = epoch;
+  try {
+    const home = await readMemberHome(await accountRequest("/accounts/me/home", { signal: operations.signal }));
+    const state = useAppStore.getState();
+    if (epoch !== current || home.account.account_id !== account.account_id || state.accountId !== account.account_id ||
+      home.profile.updated_at !== revision || state.profile?.accountProfile?.updated_at !== revision) return;
+    const next = homeState(home);
+    useAppStore.setState({ homeScores: next.homeScores });
+    await state.loadCrawledOpportunities(true, next.crawledOpportunities);
+  } catch { /* Live scoring remains available if the warm-up failed. */ }
+}
+
+export async function connectWorkspace(account: Account, home?: MemberHome) {
   clear(); const current = epoch; const signal = operations.signal;
-  useAppStore.setState({ accountId: account.account_id, workspaceStatus: "loading" });
+  const seed = home && home.account.account_id === account.account_id ? home : undefined;
+  const initial = seed ? homeState(seed) : undefined;
+  useAppStore.setState({ accountId: account.account_id, workspaceStatus: "loading",
+    ...(seed ? { ...initial, profile: projectProfile(seed.profile, account) } : {}) });
   let channel: BroadcastChannel | null = null;
   let refresh: (() => Promise<void>) | null = null;
   let refreshPending = false;
@@ -39,7 +56,7 @@ export async function connectWorkspace(account: Account) {
     stopSync = () => { channel?.close(); window.removeEventListener("focus", requestRefresh); };
   }
   try {
-    const [profile, response] = await Promise.all([getProfile(), accountRequest("/accounts/me/workspace", { signal })]);
+    const [profile, response] = await Promise.all([seed?.profile ?? getProfile(), accountRequest("/accounts/me/workspace", { signal })]);
     const workspace: Workspace = await response.json();
     if (current !== epoch) return;
     let revision = workspace.revision;
@@ -87,7 +104,8 @@ export async function connectWorkspace(account: Account) {
       }
     };
     useAppStore.setState({ ...workspace.data, profile: projectProfile(profile, account), workspaceStatus: "ready" });
-    void useAppStore.getState().loadCrawledOpportunities(true);
+    if (!initial || workspace.data.savedIds.length || workspace.data.applyPlanIds.length)
+      void useAppStore.getState().loadCrawledOpportunities(true, initial?.crawledOpportunities);
     async function flush() {
       if (writing || failed || current !== epoch) return;
       const data = snapshot(); const encoded = JSON.stringify(data);

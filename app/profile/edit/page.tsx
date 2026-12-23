@@ -8,6 +8,7 @@ import { saveProfile, renameAccount, withdrawAccount, type ProfileUpdate } from 
 import { ageLabels, educationLabels, employmentLabels, incomeLabels, regionLabels, projectProfile } from "@/lib/account/profile";
 import { Button } from "@/components/ui/Button";
 
+import { refreshRecommendations } from "@/lib/account/workspace";
 import interestPresets from "@/lib/account/interestPresets.json";
 
 export default function ProfileEditPage() {
@@ -49,7 +50,8 @@ export default function ProfileEditPage() {
       if (!active()) return;
       const saved = await saveProfile(payload);
       if (!active()) return;
-      useAppStore.setState({profile: projectProfile(saved, confirmedAccount)});
+      useAppStore.setState({homeScores: null, profile: projectProfile(saved, confirmedAccount)});
+      void refreshRecommendations(confirmedAccount, saved.updated_at);
       setDraft({eligibility_facts: saved.eligibility_facts, preferences: saved.preferences});
       setCustom(""); setSavedNotice(true);
     } catch {

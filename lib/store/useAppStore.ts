@@ -13,6 +13,7 @@ type Theme = "light" | "dark";
 const MAX_CONVERSATIONS = 20;
 
 interface AppState {
+  homeScores: import("../account/memberHome").HomeScores | null;
   accountId: string | null;
   workspaceStatus: "idle" | "loading" | "ready" | "saving" | "error";
   workspaceError: string | null;
@@ -48,7 +49,7 @@ interface AppState {
   crawledOpportunities: Opportunity[];
   crawledStatus: "idle" | "loading" | "ready" | "error";
   crawledFailures: string[];
-  loadCrawledOpportunities: (force?: boolean) => Promise<void>;
+  loadCrawledOpportunities: (force?: boolean, initial?: Opportunity[]) => Promise<void>;
 
   theme: Theme;
   /** false until the user has explicitly toggled — while false, ThemeEffect keeps following the OS preference */
@@ -65,7 +66,7 @@ interface AppState {
 export const useAppStore = create<AppState>()(
   persist(
     (set, get) => ({
-      accountId: null, workspaceStatus: "idle", workspaceError: null,
+      homeScores: null, accountId: null, workspaceStatus: "idle", workspaceError: null,
       profile: null,
       setProfile: (p) => set({ profile: p }),
       updateProfile: (p) =>
@@ -180,11 +181,11 @@ export const useAppStore = create<AppState>()(
       crawledOpportunities: [],
       crawledStatus: "idle",
       crawledFailures: [],
-      loadCrawledOpportunities: async (force = false) => {
+      loadCrawledOpportunities: async (force = false, initial) => {
         if (get().crawledStatus === "loading" || (!force && get().crawledStatus === "ready")) return;
         set({ crawledStatus: "loading", crawledFailures: [] });
         try {
-          const items = await fetchCrawledOpportunities((crawledFailures) => set({ crawledFailures }));
+          const items = initial ? [...initial] : await fetchCrawledOpportunities((crawledFailures) => set({ crawledFailures }));
           const state = get();
           const ids = [...new Set([...state.savedIds, ...state.applyPlanIds, ...state.compareIds])].filter((id) => !items.some((item) => item.id === id));
           // Fetch references outside the dashboard sample, including closed saved items.

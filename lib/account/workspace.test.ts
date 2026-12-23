@@ -147,3 +147,35 @@ describe("workspace tab synchronization", () => {
     expect(mocks.state.accountId).toBeNull();
   });
 });
+
+it("renders the authenticated profile and matrix before the workspace, and clears them on disconnect", async () => {
+  const home = {
+    account, profile: {account_id:"a", eligibility_facts:{}, preferences:{interest_categories:["개발"]}, updated_at:"v1"},
+    items: [], prepared:["개발"], similarities:{},
+  } as unknown as import("./memberHome").MemberHome;
+  const loading = connectWorkspace(account, home);
+  expect(mocks.state.profile).toMatchObject({ interests: ["개발"] });
+  expect(mocks.state.homeScores).toMatchObject({ owner:"a", revision:"v1" });
+  await loading;
+  expect(mocks.profile).not.toHaveBeenCalled();
+  expect(mocks.state.loadCrawledOpportunities).not.toHaveBeenCalled();
+  disconnectWorkspace();
+  expect(mocks.state.homeScores).toBeNull();
+  expect(mocks.state.profile).toBeNull();
+});
+
+it("does not apply a previous account's home after an account switch", async () => {
+  const seed = {account:{account_id:"other"},profile:{account_id:"other"}} as unknown as import("./memberHome").MemberHome;
+  await connectWorkspace(account, seed);
+  expect(mocks.profile).toHaveBeenCalledOnce();
+  expect(mocks.state.homeScores).toBeNull();
+});
+
+it("ignores a previous profile revision arriving late", async () => {
+  const { refreshRecommendations } = await import("./workspace");
+  mocks.state.accountId = "a";
+  mocks.state.profile = {accountProfile:{updated_at:"v2"}};
+  mocks.request.mockResolvedValue(Response.json({account,profile:{account_id:"a",updated_at:"v1"},items:[],prepared:[],similarities:{}}));
+  await refreshRecommendations(account, "v1");
+  expect(mocks.state.loadCrawledOpportunities).not.toHaveBeenCalled();
+});

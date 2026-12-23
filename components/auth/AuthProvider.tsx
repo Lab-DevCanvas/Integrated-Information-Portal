@@ -2,6 +2,7 @@
 import { useRouter } from "next/navigation";
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { AuthError, getAccount, handleSessionStorage, restoreSession, signOut, subscribeAuth, type Account } from "@/lib/auth/client";
+import { initialSession } from "@/lib/account/memberHome";
 import { connectWorkspace, disconnectWorkspace } from "@/lib/account/workspace";
 type AuthState = { account: Account | null; loading: boolean; error: string | null; reload: () => Promise<void>; updateAccount: (value: Account) => void; logout: () => Promise<void> };
 const Context = createContext<AuthState | null>(null);
@@ -24,8 +25,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     let active = true;
     const current = ++sequence.current;
-    void restoreSession().then(async (restored) => restored ? await getAccount() : null).then(async (next) => {
-      if (active && current === sequence.current) { setAccount(next); if (next) await connectWorkspace(next); else disconnectWorkspace(); setLoading(false); }
+    void initialSession().then(async ({ account: next, home }) => {
+      if (!active || current !== sequence.current) return;
+      setAccount(next);
+      if (next) await connectWorkspace(next, home);
+      else disconnectWorkspace();
+      if (active && current === sequence.current) setLoading(false);
     }).catch((err: unknown) => {
       if (active && current === sequence.current) {
         if (!(err instanceof AuthError && err.status === 401)) setError("로그인 상태를 확인하지 못했어요. 다시 시도해주세요.");

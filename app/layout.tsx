@@ -33,6 +33,9 @@ export const metadata: Metadata = {
 // class before first paint so there is no light-mode flash for OS-dark-mode users.
 const THEME_INIT_SCRIPT = `(function(){try{var raw=localStorage.getItem('aiop-storage');var theme='system';if(raw){var parsed=JSON.parse(raw);if(parsed&&parsed.state&&parsed.state.theme){theme=parsed.state.themeManuallySet?parsed.state.theme:'system';}}var isDark=theme==='dark'||(theme==='system'&&window.matchMedia('(prefers-color-scheme: dark)').matches);if(isDark)document.documentElement.classList.add('dark');}catch(e){}})();`;
 
+// Start before hydration, leaving the shared HTML identical for all accounts.
+const MEMBER_HOME_SCRIPT = `if(location.pathname==="/"){window.memberHomeRequest=fetch("/api/session/accounts/me/home",{cache:"no-store",signal:AbortSignal.timeout(6000)}).catch(()=>null)}`;
+
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
@@ -42,6 +45,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     >
       <body className="flex min-h-full flex-col bg-background text-foreground" suppressHydrationWarning>
         <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
+        {process.env.AUTH_SESSION_PROXY === "true" && <script dangerouslySetInnerHTML={{ __html: MEMBER_HOME_SCRIPT }} />}
         <ThemeEffect />
         <Amplitude />
         <AuthProvider><AppShell>{children}</AppShell></AuthProvider>
