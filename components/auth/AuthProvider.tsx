@@ -44,7 +44,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     window.addEventListener("storage", handleSessionStorage);
     return () => { window.removeEventListener("opfinde-login-required", requestLogin); active = false; unsubscribe(); window.removeEventListener("storage", handleSessionStorage); };
   }, [reload, router]);
-  async function logout() { noteLogout(); try { await signOut(); } catch (err) { noteLogout(false); setError((err as Error).message); } }
+  async function logout() { noteLogout(); try { await signOut(); } catch (err) { setError((err as Error).message); } }
   return <Context.Provider value={{ account, loading, error, reload, logout, updateAccount: value => setAccount(current => current?.account_id === value.account_id ? value : current) }}>{children}</Context.Provider>;
 }
 export function useAuth() { const value = useContext(Context); if (!value) throw new Error("AuthProvider is required"); return value; }

@@ -40,7 +40,8 @@ export function startAnalytics(): void {
         maskCapturedNetworkRequestFn: (request) => ({ ...request, name: request.name && maskText(request.name) }),
       },
       // 기능 전환(flag)을 쓰지 않는다. 그 요청은 가리는 길을 지나지 않고 첫 화면 주소를 싣는다.
-      advanced_disable_flags: true,
+      // `advanced_disable_flags`는 녹화와 성능 측정까지 끈다.
+      advanced_disable_feature_flags: true,
       before_send: (event) => {
         // 녹화 조각은 위에서 이미 가렸고, 압축된 글이라 손대면 재생이 깨진다.
         if (!event || event.event === "$snapshot") return event;
@@ -67,17 +68,13 @@ export function identifyAccount(accountId: string): void {
   capture("login.completed", {});
 }
 
-let leaving = false;
-
-/** 이 탭에서 로그아웃을 눌렀다. 세션이 저절로 끝난 것과 다른 탭의 로그아웃은 사용자가 여기서 한 일이 아니다. */
-export function noteLogout(started = true): void {
-  leaving = started;
+/** 이 탭에서 로그아웃을 눌렀다. 서버에 알리기 **전에** 부른다 — 다른 탭이 먼저 새 방문자로 바꾸면 누구였는지 잃는다. */
+export function noteLogout(): void {
+  capture("logout.completed", {});
 }
 
 /** 계정이 사라졌다. 다음 사람의 행동이 앞 사람에게 붙지 않게 새 방문자로 시작한다. */
 export function forgetAccount(): void {
   if (!started || posthog.get_property("$user_state") !== "identified") return;
-  if (leaving) capture("logout.completed", {});
-  leaving = false;
   posthog.reset();
 }

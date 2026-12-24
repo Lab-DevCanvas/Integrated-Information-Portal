@@ -1,7 +1,7 @@
 "use client";
 
 import { useInterestSimilarities } from "@/lib/hooks/useInterestSimilarities";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { track } from "@amplitude/unified";
 import { capture } from "@/lib/analytics/client";
 import { catalog, discoveryLabel } from "@/lib/discovery";
@@ -134,7 +134,11 @@ export function OpportunityDetail({
     }));
   }, [opportunity]);
 
+  const viewed = useRef("");
   useEffect(() => {
+    // 같은 공고의 내용이 새로 와도 다시 본 것이 아니다.
+    if (viewed.current === opportunity.id) return;
+    viewed.current = opportunity.id;
     capture("opportunity.viewed", describe(opportunity));
   }, [opportunity]);
 

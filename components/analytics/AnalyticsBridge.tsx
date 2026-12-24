@@ -27,8 +27,11 @@ export function AnalyticsBridge() {
 
 /** 사용자가 고른 필터만. 쪽 번호와 비어 있거나 기본인 값은 필터가 아니다. */
 function chosen(query: string): Record<string, string> {
-  const params = [...new URLSearchParams(query)].filter(([name, value]) => name !== "page" && value && value !== "all");
-  return Object.fromEntries(params.sort(([a], [b]) => a.localeCompare(b)));
+  const found: Record<string, string> = {};
+  // 여러 개를 고른 필터는 같은 이름이 되풀이된다.
+  for (const [name, value] of [...new URLSearchParams(query)].sort(([a, x], [b, y]) => a.localeCompare(b) || x.localeCompare(y)))
+    if (name !== "page" && value && value !== "all") found[name] = found[name] ? `${found[name]},${value}` : value;
+  return found;
 }
 
 /** 분류·지역·마감·검색어 필터는 모두 주소에 있다. 주소가 바뀐 것을 필터를 바꾼 것으로 적는다. */

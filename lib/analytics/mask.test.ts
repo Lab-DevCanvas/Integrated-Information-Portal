@@ -12,6 +12,12 @@ describe("바깥으로 나가는 글 가리기", () => {
     expect(maskText(text)).toBe(text);
   });
 
+  it("주소에 적힌 한글과 빈칸 바로 뒤의 번호도 지운다", () => {
+    expect(maskText(`/categories?q=${encodeURIComponent("전화010-1234-5678")}`)).not.toContain("1234");
+    expect(maskText("?q=a%20010-1234-5678&p=1")).toBe("?q=a%20***&p=1");
+    expect(maskText("hp-010-1234-5678")).toBe("hp-***");
+  });
+
   it("긴 글에도 멈추지 않는다", () => {
     const began = performance.now();
     maskText("a".repeat(200_000));
