@@ -3,6 +3,7 @@
 import { useInterestSimilarities } from "@/lib/hooks/useInterestSimilarities";
 import { useEffect, useState } from "react";
 import { track } from "@amplitude/unified";
+import { capture } from "@/lib/analytics/client";
 import { catalog, discoveryLabel } from "@/lib/discovery";
 import Link from "next/link";
 import {
@@ -66,14 +67,21 @@ function SectionEyebrow({ index, label }: { index: string; label: string }) {
   );
 }
 
-function HomepageApplyLink({ url, className = "" }: { url?: string; className?: string }) {
+/** 이벤트에 적는 공고의 정보. */
+function describe(opportunity: Opportunity) {
+  return { opportunity_id: opportunity.id, category: opportunity.subCategoryId,
+    deadline_days: opportunity.isAlwaysOpen ? null : daysUntil(opportunity.applyEndDate) };
+}
+
+function HomepageApplyLink({ opportunity, className = "" }: { opportunity: Opportunity; className?: string }) {
+  const url = opportunity.applicationUrl;
   if (!url) return null;
   return (
     <a
       href={url}
       target="_blank"
       rel="noopener noreferrer"
-      onClick={() => track("Homepage Apply Clicked")}
+      onClick={() => { track("Homepage Apply Clicked"); capture("apply.clicked", describe(opportunity)); }}
       aria-label="홈페이지 지원 (새 탭)"
       className={`items-center justify-center gap-2 rounded-xl bg-indigo-600 px-4 py-3 text-sm font-semibold text-white transition-colors hover:bg-indigo-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 dark:bg-indigo-500 dark:hover:bg-indigo-400 dark:focus-visible:outline-indigo-400 ${className}`}
     >
@@ -124,6 +132,10 @@ export function OpportunityDetail({
     useAppStore.setState((state) => ({
       crawledOpportunities: [...state.crawledOpportunities.filter((item) => item.id !== opportunity.id), opportunity],
     }));
+  }, [opportunity]);
+
+  useEffect(() => {
+    capture("opportunity.viewed", describe(opportunity));
   }, [opportunity]);
 
   useEffect(() => {
@@ -200,7 +212,7 @@ export function OpportunityDetail({
             </p>
 
             <HomepageApplyLink
-              url={opportunity.applicationUrl}
+              opportunity={opportunity}
               className="mt-4 inline-flex w-full lg:hidden"
             />
 
@@ -562,7 +574,7 @@ export function OpportunityDetail({
 
               <div className="space-y-2">
                 <HomepageApplyLink
-                  url={opportunity.applicationUrl}
+                  opportunity={opportunity}
                   className="hidden w-full lg:inline-flex"
                 />
                 <button

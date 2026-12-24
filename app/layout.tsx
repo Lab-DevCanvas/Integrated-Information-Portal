@@ -4,6 +4,7 @@ import "./globals.css";
 import { AppShell } from "@/components/layout/AppShell";
 import { AuthProvider } from "@/components/auth/AuthProvider";
 import { ThemeEffect } from "@/components/layout/ThemeEffect";
+import { AnalyticsBridge } from "@/components/analytics/AnalyticsBridge";
 import { Amplitude } from "@/components/layout/Amplitude";
 
 const geistSans = Geist({
@@ -48,7 +49,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         {process.env.AUTH_SESSION_PROXY === "true" && <script dangerouslySetInnerHTML={{ __html: MEMBER_HOME_SCRIPT }} />}
         <ThemeEffect />
         <Amplitude />
-        <AuthProvider><AppShell>{children}</AppShell></AuthProvider>
+        <AuthProvider><AnalyticsBridge /><AppShell>{children}</AppShell></AuthProvider>
       </body>
     </html>
   );

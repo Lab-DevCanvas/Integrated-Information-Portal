@@ -1,10 +1,11 @@
+import { visitorHeaders } from "@/lib/analytics/forward";
 import { getCrawlingApiBaseUrl } from "@/lib/api/crawlingClient";
 import { isAccountRoute } from "@/lib/auth/routes";
 
 async function forward(request: Request, { params }: { params: Promise<{ path: string[] }> }) {
   const { path } = await params;
   if (!isAccountRoute(path, request.method)) return Response.json({ detail: "지원하지 않는 경로입니다." }, { status: 404 });
-  const headers = new Headers({ "Content-Type": "application/json" });
+  const headers = new Headers({ ...visitorHeaders(request), "Content-Type": "application/json" });
   const authorization = request.headers.get("authorization");
   if (authorization) headers.set("Authorization", authorization);
   try {
