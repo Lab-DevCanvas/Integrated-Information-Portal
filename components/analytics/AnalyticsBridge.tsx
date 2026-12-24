@@ -25,22 +25,43 @@ export function AnalyticsBridge() {
   return <Suspense fallback={null}><FilterEvents /></Suspense>;
 }
 
+/** 사용자가 고른 필터만. 쪽 번호와 비어 있거나 기본인 값은 필터가 아니다. */
+function chosen(query: string): Record<string, string> {
+  const params = [...new URLSearchParams(query)].filter(([name, value]) => name !== "page" && value && value !== "all");
+  return Object.fromEntries(params.sort(([a], [b]) => a.localeCompare(b)));
+}
+
 /** 분류·지역·마감·검색어 필터는 모두 주소에 있다. 주소가 바뀐 것을 필터를 바꾼 것으로 적는다. */
 function FilterEvents() {
   const pathname = usePathname();
-  const filters = useSearchParams().toString();
-  const last = useRef({ pathname, filters });
+  const query = useSearchParams().toString();
+  const last = useRef({ pathname, filters: chosen(query) });
+  const typing = useRef<{ timer: ReturnType<typeof setTimeout>; send: () => void } | null>(null);
 
   useEffect(() => {
+    const flush = () => { if (typing.current) { clearTimeout(typing.current.timer); typing.current.send(); } };
     const before = last.current;
+    const filters = chosen(query);
     last.current = { pathname, filters };
-    if (before.pathname !== pathname || before.filters === filters || !pathname.startsWith("/categories")) return;
+    // 검색어를 적고 바로 결과를 누르면 기다리던 것을 지금 보낸다.
+    if (before.pathname !== pathname) return flush();
+    const changed = [...new Set([...Object.keys(before.filters), ...Object.keys(filters)])]
+      .filter((name) => before.filters[name] !== filters[name]);
+    if (!changed.length || !pathname.startsWith("/categories")) return;
+    const send = () => {
+      typing.current = null;
+      capture("filter.changed", { filter_count: Object.keys(filters).length,
+        filters: Object.entries(filters).map(([name, value]) => `${name}=${value}`).join("&").slice(0, 500) });
+    };
     // 검색어는 글자마다 주소가 바뀐다. 멈춘 뒤의 것 하나만 남긴다.
-    const timer = setTimeout(() => capture("filter.changed", {
-      filter_count: new Set(new URLSearchParams(filters).keys()).size, filters: decodeURIComponent(filters).slice(0, 500),
-    }), 1200);
-    return () => clearTimeout(timer);
-  }, [pathname, filters]);
+    if (changed.every((name) => name === "q")) {
+      if (typing.current) clearTimeout(typing.current.timer);
+      typing.current = { send, timer: setTimeout(send, 1200) };
+    } else {
+      flush();
+      send();
+    }
+  }, [pathname, query]);
 
   return null;
 }

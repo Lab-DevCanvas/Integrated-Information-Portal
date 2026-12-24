@@ -59,7 +59,9 @@ export function eventsBetween(previous: WatchedState, next: WatchedState): Analy
       const asked = messages.at(-2);
       const wait_ms = asked ? Math.max(0, Date.parse(answer.createdAt) - Date.parse(asked.createdAt)) : 0;
       const trace_id = answer.requestId ?? "";
-      if (answer.error)
+      if ((previous.pendingChats[id] as Partial<AbortController> | undefined)?.signal?.aborted)
+        events.push({ name: "chat.cancelled", properties: { wait_ms } });
+      else if (answer.error)
         events.push({ name: "chat.failed", properties: { error_code: answer.errorCode || "UNKNOWN", wait_ms, trace_id } });
       else
         events.push({ name: "results.shown", properties: {

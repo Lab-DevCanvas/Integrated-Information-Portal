@@ -84,9 +84,9 @@ export function ProfileMenu() {
             <Avatar src={profile?.avatarUrl} size="md" />
             <div className="min-w-0 flex-1">
               <p className="truncate text-sm font-bold text-slate-900 dark:text-slate-50">
-                {account.nickname ?? "회원"}
+                <span className="ph-no-capture">{account.nickname ?? "회원"}</span>
               </p>
-              <p className="truncate text-xs text-slate-500 dark:text-slate-400">{account.email ?? "이메일 미제공"}</p>
+              <p className="ph-no-capture truncate text-xs text-slate-500 dark:text-slate-400">{account.email ?? "이메일 미제공"}</p>
               <Link
                 href="/profile/edit"
                 onClick={() => setOpen(false)}

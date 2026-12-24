@@ -36,6 +36,9 @@ describe("상태 변화에서 사용자가 한 일을 읽는다", () => {
     expect(names({ conversations: talk(ask, answer), pendingChats: {} }, waiting)).toEqual([
       ["results.shown", { status: "ok", mode: "recommend", result_count: 2, wait_ms: 3000, trace_id: "r-1" }],
     ]);
+    const controller = new AbortController(); controller.abort();
+    expect(names({ conversations: talk(ask, { ...answer, error: true }), pendingChats: {} }, { ...waiting, pendingChats: { c: controller } }))
+      .toEqual([["chat.cancelled", { wait_ms: 3000 }]]);
     const failed = { ...answer, error: true, errorCode: "AI_SEARCH_BUSY" } as ChatMessage;
     expect(names({ conversations: talk(ask, failed), pendingChats: {} }, waiting)).toEqual([
       ["chat.failed", { error_code: "AI_SEARCH_BUSY", wait_ms: 3000, trace_id: "r-1" }],

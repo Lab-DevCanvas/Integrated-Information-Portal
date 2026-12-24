@@ -18,6 +18,7 @@ export interface AnalyticsEvents {
   "chat.sent": { turn_count: number; input_length: number; compare_count: number };
   "results.shown": { status: string; mode: string; result_count: number; wait_ms: number; trace_id: string };
   "chat.failed": { error_code: string; wait_ms: number; trace_id: string };
+  "chat.cancelled": { wait_ms: number };
   "login.completed": Record<string, never>;
   "logout.completed": Record<string, never>;
 }

@@ -12,5 +12,20 @@ export function visitorHeaders(request: Request): Record<string, string> {
     const value = request.headers.get(name);
     if (value && value.length <= 512) headers[name] = value;
   }
+  // 화면이 켜지기 전에 나가는 첫 요청에는 머리말이 없다. 도구가 남긴 쿠키에서 같은 값을 읽는다.
+  if (!headers["x-posthog-distinct-id"]) Object.assign(headers, visitorCookie(request.headers.get("cookie") ?? ""));
   return headers;
+}
+
+function visitorCookie(cookies: string): Record<string, string> {
+  const raw = cookies.match(/(?:^|;\s*)ph_\w+_posthog=([^;]{1,4096})/)?.[1];
+  if (!raw) return {};
+  try {
+    const found = JSON.parse(decodeURIComponent(raw)) as { distinct_id?: unknown };
+    // 방문은 넘기지 않는다. 쿠키의 방문은 이미 끝난 것일 수 있다.
+    return typeof found.distinct_id === "string" && /^[\w-]{1,64}$/.test(found.distinct_id)
+      ? { "x-posthog-distinct-id": found.distinct_id } : {};
+  } catch {
+    return {};
+  }
 }
