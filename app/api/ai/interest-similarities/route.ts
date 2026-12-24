@@ -1,3 +1,4 @@
+import { visitorHeaders } from "@/lib/analytics/forward";
 import { getCrawlingApiBaseUrl } from "@/lib/api/crawlingClient";
 
 export async function POST(request: Request) {
@@ -30,7 +31,7 @@ export async function POST(request: Request) {
   }
   try {
     const response = await fetch(new URL("/ai/interest-similarities", ragUrl || getCrawlingApiBaseUrl()), {
-      method: "POST", headers: { "Content-Type": "application/json",
+      method: "POST", headers: { ...visitorHeaders(request), "Content-Type": "application/json",
         Accept: request.headers.get("accept")?.includes("text/event-stream") ? "text/event-stream" : "application/json",
         ...(token ? { Authorization: `Bearer ${token}` } : {}) }, body, cache: "no-store",
       redirect: "error",

@@ -1,3 +1,4 @@
+import { visitorHeaders } from "@/lib/analytics/forward";
 import { getCrawlingApiBaseUrl } from "@/lib/api/crawlingClient";
 import { allowedCrawlingRoute } from "@/lib/api/crawlingProxy";
 
@@ -15,7 +16,7 @@ async function forward(request: Request, { params }: { params: Promise<{ path: s
   try {
     const response = await fetch(url, {
       method: "GET", cache: "no-store",
-      headers: { "Content-Type": "application/json" }, signal: AbortSignal.any([request.signal, AbortSignal.timeout(8000)]),
+      headers: { ...visitorHeaders(request), "Content-Type": "application/json" }, signal: AbortSignal.any([request.signal, AbortSignal.timeout(8000)]),
     });
     return new Response(await response.text(), {
       status: response.status,

@@ -1,3 +1,5 @@
+import { visitorHeaders } from "@/lib/analytics/forward";
+
 /** Same-origin browser session. Only the three backend auth cookies cross the server boundary. */
 const METHODS: Record<string, string[]> = {
   "auth/google/start": ["GET"],
@@ -22,7 +24,7 @@ async function forward(request: Request, { params }: { params: Promise<{ path: s
   const backend = process.env.AUTH_API_URL?.trim() || "https://integrated-info.kro.kr";
   const url = new URL("/" + path, backend);
   url.search = incoming.search;
-  const headers = new Headers();
+  const headers = new Headers(visitorHeaders(request));
   for (const key of ["origin", "content-type", "authorization"]) {
     const value = request.headers.get(key);
     if (value) headers.set(key, value);
