@@ -25,7 +25,7 @@ describe("contest fit percentages", () => {
 it("ranks core work above optional tracks and title-only evidence, ignoring perks", () => {
   const dev = makeProfile({interests:["개발","요리"],jobInterests:[]});
   const score = (title: string, description: string) => contestPresentation({...opportunity,title,description},dev).fit?.percent;
-  expect(score("서비스 공모전","수행 과제: 앱 개발 후 프로토타입 제출")).toBe(100);
+  expect(score("서비스 공모전","수행 과제: 앱 개발 후 프로토타입 제출")).toBe(91);
   expect(score("서비스 공모전","공모 분야: 앱 개발 또는 디자인 중 선택")).toBe(80);
   expect(score("앱 개발 공모전","")).toBe(60);
   expect(score("정보보안 공모전","")).toBe(30);
@@ -68,7 +68,7 @@ it("uses stronger semantic evidence before combining preferences", () => {
   const fit = contestPresentation({...item, description:"활동 방식: 온라인"}, online).fit;
   expect(fit?.percent).toBe(82);
   expect(fit?.explanation).toContain("내용 유사도");
-  expect(contestPresentation({...item, description:"수행 과제: 영상 제작"}, profile).fit?.percent).toBe(100);
+  expect(contestPresentation({...item, description:"수행 과제: 영상 제작"}, profile).fit?.percent).toBe(91);
   expect(contestPresentation({...opportunity, interestSimilarities:{영상:0.51}}, profile).fit?.percent).toBe(60);
   expect(contestPresentation({...item, interestSimilarities:undefined, title:"새 기회", description:"활동 방식: 온라인"}, online).fit).toBeUndefined();
 });
@@ -91,7 +91,7 @@ it("distinguishes software from business development and course audiences", () =
     expect(score(title)).toBeUndefined();
   }
   expect(score("백엔드 교육", "웹·백엔드 개발을 함께 배우고 싶은 분")).toBe(60);
-  expect(score("인턴 모집", "주요 업무: 백엔드 개발")).toBe(100);
+  expect(score("인턴 모집", "주요 업무: 백엔드 개발")).toBe(91);
 });
 
 

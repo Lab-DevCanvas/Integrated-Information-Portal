@@ -39,7 +39,7 @@ export function contestMatches(opp: Opportunity, profile: UserProfile | null) {
   const interests = selectedInterests(profile);
   if (!interests.length) return [];
   type Tier = "핵심 과제" | "선택 부문" | "제목 일치" | "연관 분야";
-  const points = { "핵심 과제": 100, "선택 부문": 80, "제목 일치": 60, "연관 분야": 30 } as const;
+  const points = { "핵심 과제": 86, "선택 부문": 80, "제목 일치": 60, "연관 분야": 30 } as const;
   const evidence: {quote: string; tier?: Tier; task: boolean}[] = [{quote: opp.title, tier: "제목 일치", task: false}];
   const normalizedTitle = opp.title.replace(/\s+/g, "").toLowerCase();
   let section: "fields" | "task" | undefined;
@@ -60,6 +60,7 @@ export function contestMatches(opp: Opportunity, profile: UserProfile | null) {
   }
   return interests.flatMap(interest => {
     let best: {interest:string; evidence:string; tier:Tier; points:number} | undefined;
+    let titleMatch = false;
     const aliases = groups.find(group => group.some(s => s.toLowerCase() === interest.toLowerCase())) ?? [interest];
     for (const {quote, tier, task} of evidence) {
       if (restricted.test(quote) || /가이드|참고자료|특강|멘토링 제공|멘토 특전|경품|혜택|심사위원|우대사항|제출 형식/.test(quote)) continue;
@@ -71,8 +72,9 @@ export function contestMatches(opp: Opportunity, profile: UserProfile | null) {
           key === "개발" ? softwareDevelopmentAt(quote) : quote.toLowerCase().indexOf(key);
         if (at == null || at < 0) continue;
         if (incidental(quote, at, alias.length)) continue;
+        if (tier === "제목 일치") titleMatch = true;
         const after = quote.slice(at + alias.length, at + alias.length + 32);
-        const deliverable = /^(?:을|를|로|으로|을 통해|를 통해)?\s*(?:직접\s*)?(?:제작|구현|설계|분석|개발|창작|공모(?:합니다|한다|\s*$)|작품을 제출)/.test(after) ||
+        const deliverable = (alias.endsWith("개발") && after.includes("제출")) || /^(?:을|를|로|으로|을 통해|를 통해)?\s*(?:직접\s*)?(?:제작|구현|설계|분석|개발|창작|공모(?:합니다|한다|\s*$)|작품을 제출)/.test(after) ||
           /^(?:해|하여|해서)\s*(?:앱|서비스|프로토타입|작품|결과물).{0,10}제출/.test(after);
         // A course audience or role name alone is not an assigned deliverable.
         const devRole = aliases[0] === "개발" && !tier &&
@@ -81,7 +83,9 @@ export function contestMatches(opp: Opportunity, profile: UserProfile | null) {
         const level: Tier | undefined = tier === "제목 일치" ? tier :
           /또는|택\s*1|중\s*선택/.test(quote) ? (tier || deliverable ? "선택 부문" : undefined) :
           tier ?? (task && deliverable ? "핵심 과제" : undefined);
-        if (level && (!best || points[level] > best.points)) best = {interest, tier:level, points:points[level], evidence:quote.slice(Math.max(0,at-15),at+key.length+35)};
+        if (!level) continue;
+        const score = points[level] + (level === "핵심 과제" ? (deliverable ? 5 : 0) + (titleMatch ? 5 : 0) : 0);
+        if (!best || score > best.points) best = {interest, tier:level, points:score, evidence:quote.slice(Math.max(0,at-15),at+key.length+35)};
       }
     }
     return best ? [best] : [];
