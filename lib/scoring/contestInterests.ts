@@ -5,6 +5,14 @@ import type { Opportunity, UserProfile } from "../types";
 // Only positive subject sections supply body evidence. Other headings terminate a section.
 const subject = /^(?:공모|모집|응모|참가|경진|대회|활동|채용|지원)\s*(?:분야|주제|부문|직무)\s*[:：]?\s*(.*)$/;
 const restricted = /금지|불가|제외|제한|유의|문의|제출\s*(?:방법|형식)/;
+// Optional tools, supporting materials and prohibited submissions are not core tasks.
+function incidental(quote: string, at: number, length: number) {
+  const after = quote.slice(at + length).split(/[.!?。\n]/, 1)[0].slice(0, 65);
+  return /(?:제출|사용|활용|참여|출품|응모|인정|허용|접수|제작).{0,12}(?:할\s*수\s*없|수\s*없|하지\s*(?:않|마)|안\s*됨|금지|불가|제외)/.test(after)
+    || /^(?:을|를|의|로|으로)?\s*(?:사용|활용|이용|첨부|제출|제작)?\s*(?:적극\s*)?(?:사용|활용|첨부)?\s*(?:가능|허용|권장|선택\s*사항|참고|예시)/.test(after)
+    || /(?:예시|참고\s*자료|보조\s*자료)\s*[:：]?\s*$/.test(quote.slice(0, at));
+}
+
 const groups = [
   ["영상", "영상 제작", "숏폼", "UCC"], ["개발", "IT개발", "코딩", "해커톤", "앱 개발", "웹 개발", "소프트웨어 개발", "프로그래밍", "백엔드", "프론트엔드", "풀스택", "풀 스택", "backend", "frontend", "fullstack"],
   ["창업", "스타트업"], ["인공지능", "AI"], ["디자인", "디자이너"],
@@ -62,6 +70,7 @@ export function contestMatches(opp: Opportunity, profile: UserProfile | null) {
         const at = /^[a-z]+$/i.test(key) ? new RegExp("(?<![a-z0-9])"+key+"(?![a-z0-9])","i").exec(quote)?.index :
           key === "개발" ? softwareDevelopmentAt(quote) : quote.toLowerCase().indexOf(key);
         if (at == null || at < 0) continue;
+        if (incidental(quote, at, alias.length)) continue;
         const after = quote.slice(at + alias.length, at + alias.length + 32);
         const deliverable = /^(?:을|를|로|으로|을 통해|를 통해)?\s*(?:직접\s*)?(?:제작|구현|설계|분석|개발|창작|공모(?:합니다|한다|\s*$)|작품을 제출)/.test(after) ||
           /^(?:해|하여|해서)\s*(?:앱|서비스|프로토타입|작품|결과물).{0,10}제출/.test(after);

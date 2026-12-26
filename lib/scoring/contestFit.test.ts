@@ -153,3 +153,12 @@ describe("in-person participation", () => {
     expect(fit("미정")?.percent).toBe(60);
   });
 });
+
+it("rejects prohibited entries, optional tools and supporting media", () => {
+  const result = (description: string) => contestPresentation({...opportunity, title: "아이디어 공모전", description},
+    makeProfile({interests: ["AI","영상"], jobInterests: []})).fit;
+  expect(result("AI로 제작한 작품은 제출할 수 없습니다.")).toBeUndefined();
+  expect(result("공모 내용: 시뮬레이션 영상 적극 활용 권장 (AI 사용 가능)")).toBeUndefined();
+  expect(result("공모 주제: AI 활용 허용")).toBeUndefined();
+  expect(result("수행 과제: AI 서비스 구현\n참고자료: 영상 제작")).toBeDefined();
+});
