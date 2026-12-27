@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from "vitest";
-import { browseCards, fetchHome } from "./crawlingClient";
+import { browseCards, fetchCalendar, fetchHome } from "./crawlingClient";
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -35,4 +35,20 @@ it("does not start a request after navigation cancels it", async () => {
   const request = mockFeed({});
   await expect(browseCards({ page: 1 }, AbortSignal.abort())).rejects.toMatchObject({ name: "AbortError" });
   expect(request).not.toHaveBeenCalled();
+});
+
+it("requests the full calendar sample once", async () => {
+  const request = mockFeed({ total: 0, items: [] });
+  await fetchCalendar(new AbortController().signal);
+  expect(request).toHaveBeenCalledTimes(1);
+  expect(request.mock.calls[0][0]).toBe("https://portal.test/api/crawling/activities/calendar");
+});
+
+it("passes the keyword with the selected category and page", async () => {
+  const request = mockFeed({});
+  await browseCards({ page: 2, main: "CONTEST", keyword: " 개발 & AI " }, new AbortController().signal);
+  const url = new URL(String(request.mock.calls[0][0]));
+  expect(url.searchParams.get("keyword")).toBe("개발 & AI");
+  expect(url.searchParams.get("page")).toBe("2");
+  expect(url.searchParams.get("main_category")).toBe("CONTEST");
 });

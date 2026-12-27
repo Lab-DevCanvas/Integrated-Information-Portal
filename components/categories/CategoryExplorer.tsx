@@ -6,6 +6,7 @@ import { CategoryResultList } from "./CategoryResultList";
 import { Chip } from "@/components/ui/Chip";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { LoadingState } from "@/components/ui/LoadingState";
+import { COLLECTOR_SOURCE_LABELS } from "@/lib/api/collectorSources";
 import { catalog, legacyMain } from "@/lib/discovery";
 import type { CategoryGroup } from "@/lib/api/crawlingClient";
 import { EXPERIENCE_LEVELS, REGIONS } from "@/lib/constants";
@@ -81,12 +82,14 @@ export function CategoryExplorer({ initialCategoryIds = EMPTY_FILTER }: Props) {
   const sortMode = (query.get("sort") ?? "recent") as SortMode;
   const setSortMode = (value: SortMode) => updateQuery("sort", value);
   const includeExpired = query.get("include_expired") === "true";
+  const term = keyword.trim();
+  const matchSource = term && Object.values(COLLECTOR_SOURCE_LABELS).some(label => label.includes(term));
   const paged = sortMode === "recent" && !regions.length && !experienceLevels.length &&
-    deadlineWindow === "all" && !eligibleOnly && !keyword.trim();
+    deadlineWindow === "all" && !eligibleOnly && !matchSource && term.length <= 100;
   const requested = Number(query.get("page"));
   const page = paged && Number.isSafeInteger(requested) && requested > 0 && requested <= 100000 ? requested : 1;
   const { items: allOpportunities, labels, total, loading: isLoading, loadingMore, error, backgroundError, retry } =
-    useCategoryOpportunities("", "", main, subKey, paged ? page : 0, paged && includeExpired);
+    useCategoryOpportunities("", "", main, subKey, paged ? page : 0, paged && includeExpired, paged ? term : "");
   const groups: CategoryGroup[] = Object.keys(labels).length ? catalog.map(g => ({
     code: g.code, label: labels[g.code] ?? g.label,
     sub_categories: Object.entries(labels).filter(([code]) => code.startsWith(g.code + "_"))
@@ -121,7 +124,7 @@ export function CategoryExplorer({ initialCategoryIds = EMPTY_FILTER }: Props) {
     router.push(pathname, { scroll: false });
   }
 
-  const items = useCategoryResults({ allOpportunities, categoryIds: EMPTY_FILTER, typeIds, regions, experienceLevels, deadlineWindow, keyword, profile, savedIds, eligibleOnly, includeExpired: paged || includeExpired, sortMode });
+  const items = useCategoryResults({ allOpportunities, categoryIds: EMPTY_FILTER, typeIds, regions, experienceLevels, deadlineWindow, keyword: paged ? "" : keyword, profile, savedIds, eligibleOnly, includeExpired: paged || includeExpired, sortMode });
 
   const listKey = JSON.stringify([pathname, page, main, subKey, typeIds, regions, experienceLevels, deadlineWindow, eligibleOnly, keyword, sortMode, includeExpired]);
 

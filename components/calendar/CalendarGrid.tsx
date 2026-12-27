@@ -1,15 +1,17 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { buildCalendarEventsByDate } from "@/lib/calendar";
 import { OPPORTUNITY_TYPE_LABELS } from "@/lib/constants";
 import { dateKey } from "@/lib/mock/dateHelpers";
-import { useAllOpportunities } from "@/lib/hooks/useAllOpportunities";
+import { fetchCalendar } from "@/lib/api/crawlingClient";
+import { fetchCrawledOpportunities } from "@/lib/api/fetchCrawledOpportunities";
+import { mapActivityToOpportunity } from "@/lib/api/mapActivityToOpportunity";
 import { Button } from "@/components/ui/Button";
 import { Chip } from "@/components/ui/Chip";
-import type { OpportunityType } from "@/lib/types";
+import type { Opportunity, OpportunityType } from "@/lib/types";
 import { DayEventsModal } from "./DayEventsModal";
 
 const WEEKDAY_LABELS = ["일", "월", "화", "수", "목", "금", "토"];
@@ -38,7 +40,22 @@ export function CalendarGrid() {
   const [modalDate, setModalDate] = useState<Date | null>(null);
   const [typeFilter, setTypeFilter] = useState<OpportunityType[]>([]);
 
-  const allOpportunities = useAllOpportunities();
+  const [allOpportunities, setItems] = useState<Opportunity[]>([]);
+  const [failed, setFailed] = useState(false);
+  const [attempt, retry] = useState(0);
+  useEffect(() => {
+    const controller = new AbortController();
+    const { signal } = controller;
+    fetchCalendar(signal)
+      .then(page => page.items.filter(item => item.period_status !== "expired").map(mapActivityToOpportunity))
+      .catch(() => {
+        signal.throwIfAborted();
+        return fetchCrawledOpportunities();
+      })
+      .then(items => { if (!signal.aborted) setItems(items); })
+      .catch(() => { if (!signal.aborted) setFailed(true); });
+    return () => controller.abort();
+  }, [attempt]);
   const filteredOpportunities = useMemo(
     () =>
       typeFilter.length === 0 ? allOpportunities : allOpportunities.filter((o) => typeFilter.includes(o.opportunityType)),
@@ -67,6 +84,7 @@ export function CalendarGrid() {
 
   return (
     <div>
+      {failed && <button onClick={() => { setFailed(false); retry(n => n + 1); }}>일정 다시 불러오기</button>}
       <div className="mb-4 flex items-center justify-between">
         <h1 className="text-xl font-bold text-slate-900 dark:text-slate-50">
           {viewYear}년 {viewMonth + 1}월

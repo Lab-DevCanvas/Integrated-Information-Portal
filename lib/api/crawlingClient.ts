@@ -151,6 +151,10 @@ async function readFeed<T>(url: URL, signal: AbortSignal): Promise<T> {
   return res.json();
 }
 
+export function fetchCalendar(signal: AbortSignal) {
+  return readFeed<ActivityListResponse>(apiUrl("/activities/calendar"), signal);
+}
+
 export function fetchHome(signal: AbortSignal) {
   return readFeed<HomeFeed>(apiUrl("/activities/home"), signal);
 }
@@ -161,6 +165,7 @@ export function browseCards(params: {
   subs?: string[];
   includeExpired?: boolean;
   todayOnly?: boolean;
+  keyword?: string;
 }, signal: AbortSignal) {
   const url = apiUrl("/activities/browse");
   url.searchParams.set("page", String(params.page));
@@ -168,6 +173,7 @@ export function browseCards(params: {
   if (params.main) url.searchParams.set("main_category", params.main);
   for (const sub of params.subs ?? []) url.searchParams.append("sub_categories", sub);
   if (params.includeExpired) url.searchParams.set("include_expired", "true");
+  if (params.keyword?.trim()) url.searchParams.set("keyword", params.keyword.trim());
   if (params.todayOnly) url.searchParams.set("today_only", "true");
   return readFeed<BrowsePage>(url, signal);
 }

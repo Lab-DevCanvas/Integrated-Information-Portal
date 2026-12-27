@@ -14,17 +14,22 @@ interface CategoryState {
   backgroundError: string;
 }
 
-export function useCategoryOpportunities(source: string, periodStatus: string, mainCategory = "", subCodes = "", page: number = 0, includeExpired = false) {
+export function useCategoryOpportunities(source: string, periodStatus: string, mainCategory = "", subCodes = "", page: number = 0, includeExpired = false, keyword = "") {
   const [retry, setRetry] = useState(0);
   const [labels, setLabels] = useState<Record<string, string>>({});
-  const key = JSON.stringify([source, periodStatus, mainCategory, subCodes, retry, page, includeExpired]);
+  const key = JSON.stringify([source, periodStatus, mainCategory, subCodes, retry, page, includeExpired, keyword]);
   const [state, setState] = useState<CategoryState>({ key: "", items: [], total: 0, loadingMore: false, error: "", backgroundError: "" });
   useEffect(() => {
     const controller = new AbortController();
     let receivedFirstPage = false;
-    const request = page ? browseCards({
-      page, main: mainCategory, subs: subCodes ? subCodes.split(",") : [], includeExpired,
-    }, controller.signal).then(result => {
+    const fetchPage = async () => {
+      if (keyword) await new Promise<void>(resolve => setTimeout(resolve, 220));
+      controller.signal.throwIfAborted();
+      return browseCards({
+        page, keyword, main: mainCategory, subs: subCodes ? subCodes.split(",") : [], includeExpired,
+      }, controller.signal);
+    };
+    const request = page ? fetchPage().then(result => {
       if (controller.signal.aborted) return;
       const items = result.items.map(mapActivityToOpportunity);
       setLabels(result.categories);
@@ -50,7 +55,7 @@ export function useCategoryOpportunities(source: string, periodStatus: string, m
       }
     });
     return () => controller.abort();
-  }, [source, periodStatus, mainCategory, subCodes, key, page, includeExpired]);
+  }, [source, periodStatus, mainCategory, subCodes, key, page, includeExpired, keyword]);
   const current = state.key === key;
   return {
     labels,

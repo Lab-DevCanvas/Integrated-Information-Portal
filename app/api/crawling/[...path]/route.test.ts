@@ -17,6 +17,14 @@ describe("crawling route handler", () => {
     expect(fetchMock.mock.calls[0][0].toString()).toBe("http://backend.test:8000/activities?category=contest&page=2");
     expect(fetchMock.mock.calls[0][1].headers).not.toHaveProperty("Authorization");
   });
+  it("forwards category search and calendar without private filters", async () => {
+    fetchMock.mockImplementation(() => Promise.resolve(Response.json({ items: [] })));
+    await GET(new Request("http://frontend.test/api/crawling/activities/browse?keyword=AI&include_unpublished=true"), params(["activities","browse"]));
+    await GET(new Request("http://frontend.test/api/crawling/activities/calendar"), params(["activities","calendar"]));
+    expect(fetchMock.mock.calls.map(([url]) => url.toString())).toEqual([
+      "http://backend.test:8000/activities/browse?keyword=AI", "http://backend.test:8000/activities/calendar",
+    ]);
+  });
   it("rejects removed operations routes before reaching the backend", async () => {
     for (const path of [["source-configs"], ["crawl-jobs", "123"], ["raw", "linkareer"], ["health"]]) {
       const result = await GET(new Request(`http://frontend.test/api/crawling/${path.join("/")}`), params(path));
