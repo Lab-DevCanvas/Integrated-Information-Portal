@@ -46,7 +46,8 @@ CRAWLING_API_URL=http://localhost:8000
 
 | 화면 | API와 동작 |
 |---|---|
-| /categories | 브라우저 → /api/crawling/activities → FastAPI; 첫 20건 표시 후 나머지 백그라운드 조회; 받은 데이터에 검색·필터·정렬 적용, 스크롤 하단에서 20건씩 추가 표시; 필터를 URL에 유지 |
+| /categories | 기본 최신순과 일반 검색어는 `/activities/browse`에서 20건 단위로 받는다. 검색어와 분류, 마감 포함 여부, 페이지별로 Redis 캐시를 구분한다. 출처명 검색이나 고급 필터, 다른 정렬은 기존 목록을 받아 브라우저에서 처리한다. |
+| /calendar | `/activities/calendar`에서 공개 공고를 네 분야별 최대 25건씩 한 번에 읽고 마감 공고는 제외한다. 서버는 추천 후보와 같은 Redis 버전을 사용하며 실패하면 분야별 목록을 다시 조회한다. |
 | /opportunities/[id] | 서버에서 GET /activities/{id} 직접 조회; 404만 notFound, API 장애는 재시도 화면 |
 | 개인화 후보 | useAllOpportunities → Zustand → 카테고리별 25건씩 최대 100건; mock을 합치지 않음; 저장/계획/비교 ID가 샘플 밖이면 단건 추가 조회 |
 
