@@ -1,3 +1,5 @@
+import { actions, learnedPreferences } from "../scoring/behavior";
+import { useFitHistory } from "./useFitHistory";
 import { useAppStore } from "../store/useAppStore";
 import { useEffect, useMemo, useState } from "react";
 import { selectedInterests } from "../scoring/contestFit";
@@ -37,7 +39,17 @@ function load(interests: string[], ids: string[], owner: string): Promise<Scores
 
 export function useInterestSimilarities(items: Opportunity[], profile: UserProfile | null) {
   const interestsKey = JSON.stringify(selectedInterests(profile).sort());
-  const idsKey = JSON.stringify(items.filter(x => x.dataOrigin === "crawling" && /^[a-f0-9]{24}$/.test(x.id)).map(x => x.id).sort());
+  const account = useAppStore(s => s.accountId);
+  const ownerId = account && profile?.accountProfile?.account_id === account ? account : "";
+  const history = useFitHistory(ownerId);
+  const saved = useAppStore(s => s.savedIds);
+  const planned = useAppStore(s => s.applyPlanIds);
+  const weights = useMemo(() => ownerId ? new Map([...actions(history, saved, planned)].slice(-50)) : new Map<string, number>(),
+    [ownerId, history, saved, planned]);
+  const idsKey = JSON.stringify([...new Set([
+    ...items.filter(x => x.dataOrigin === "crawling").map(x => x.id),
+    ...weights.keys(),
+  ].filter(id => /^[a-f0-9]{24}$/.test(id)))].sort());
   const stored = useAppStore(s => s.homeScores);
   const prepared = stored && profile?.accountProfile?.account_id === stored.owner &&
     profile.accountProfile.updated_at === stored.revision ? stored : null;
@@ -70,10 +82,20 @@ export function useInterestSimilarities(items: Opportunity[], profile: UserProfi
     })();
     return () => { active = false; };
   }, [interestsKey, idsKey, key, owner, prepared]);
-  return useMemo(() => items.map(item => ({
-    ...item, interestSimilarities: {
-      ...(state.key === key ? state.scores[item.id] : undefined),
-      ...prepared?.values[item.id],
-    },
-  })), [items, state, key, prepared]);
+  return useMemo(() => {
+    const interests: string[] = JSON.parse(interestsKey);
+    const values: Scores = {};
+    for (const id of JSON.parse(idsKey)) {
+      values[id] = {
+        ...(state.key === key ? state.scores[id] : undefined),
+        ...prepared?.values[id],
+      };
+    }
+    const adjust = learnedPreferences(weights, interests, values);
+    return items.map(item => ({
+      ...item,
+      interestSimilarities: values[item.id] ?? {},
+      behaviorAdjustments: Object.fromEntries(interests.map(name => [name, adjust(item.id, name)])),
+    }));
+  }, [items, state, key, prepared, weights, interestsKey, idsKey]);
 }

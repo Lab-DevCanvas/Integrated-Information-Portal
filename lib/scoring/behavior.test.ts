@@ -1,0 +1,34 @@
+import { expect, it, vi } from "vitest";
+import { actions, learnedPreferences } from "./behavior";
+import { recordFit } from "../hooks/useFitHistory";
+
+it("counts one vote per item and excludes own positive feedback", () => {
+  const weights = actions([{id:"a", action:"view", at:1}], ["a","b"], ["a","c"]);
+  const adjust = learnedPreferences(weights, ["영상","개발"], {
+    a:{영상:.7,개발:.61}, b:{영상:.65}, c:{영상:.68},
+  });
+  expect(adjust("a","영상")).toBe(5);
+  expect(adjust("other","영상")).toBe(6);
+  expect(adjust("other","개발")).toBe(0);
+});
+
+it("dismissal overrides saves and weak evidence cannot transfer", () => {
+  const weights = actions([{id:"a",action:"dismiss",at:1}], ["a"], []);
+  const adjust = learnedPreferences(weights, ["영상"], {a:{영상:.55}});
+  expect(adjust("a","영상")).toBe(-8);
+  expect(adjust("other","영상")).toBe(0);
+});
+
+it("keeps accounts separate and permits undo", () => {
+  const storage = new Map<string,string>();
+  vi.stubGlobal("localStorage",{getItem:(k:string)=>storage.get(k),setItem:(k:string,v:string)=>storage.set(k,v)});
+  try {
+    recordFit("one","x","dismiss");
+    recordFit("one","x","view");
+    recordFit("two","x","apply");
+    expect(storage.get("fit-v1:one")).toContain("dismiss");
+    recordFit("one","x","reset");
+    expect(storage.get("fit-v1:one")).toBe("[]");
+    expect(storage.get("fit-v1:two")).toContain("apply");
+  } finally { vi.unstubAllGlobals(); }
+});

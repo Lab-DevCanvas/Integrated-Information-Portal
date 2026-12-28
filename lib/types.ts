@@ -148,6 +148,7 @@ export interface EligibilityJudgement {
 // --- Opportunity ---
 export interface Opportunity {
   ageRule?: { review: true } | { review: false; allowed: number[]; label: string };
+  behaviorAdjustments?: Record<string, number>;
   interestSimilarities?: Record<string, number>;
   id: string;
   dataOrigin?: "crawling";

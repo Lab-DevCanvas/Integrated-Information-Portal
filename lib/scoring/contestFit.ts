@@ -56,9 +56,16 @@ export function contestFit(profile: UserProfile | null, opportunity: Opportunity
     const points = topicPoints(interest, similarity, opportunity);
     if (!field || points > field.points) field = {interest, points, tier: "내용 유사도"};
   }
+  const delta = field && field.points > 0 ? opportunity.behaviorAdjustments?.[field.interest] ?? 0 : 0;
+  const before = field?.points ?? 0;
+  if (field && delta) {
+    const ceiling = before >= 80 ? 100 : 79;
+    field = {...field, points: Math.max(0, Math.min(ceiling, before + delta))};
+  }
+  const change = (field?.points ?? 0) - before;
   const reason = field && (field.points === 0
     ? "관심 분야와의 내용 유사도가 낮아요."
-    : field.interest + " · " + field.tier + " 기준");
+    : field.interest + " · " + field.tier + " 기준") + (change ? " · 내 활동 반영 " + (change > 0 ? "+" : "") + change + "점(분야)" : "");
   if (interests.length) checks.push({label: "관심 분야", weight: 60, value: field ? field.points / 100 : undefined});
 
   const preferred = mappedRegions(regions);

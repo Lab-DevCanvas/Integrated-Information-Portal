@@ -189,3 +189,11 @@ it("uses topic evidence for ambiguous semantic matches", () => {
     expect(score("일반 모집")).toBe(29);
   }
 });
+
+it("keeps behavior below semantic ceiling and respects age", () => {
+  const item = {...opportunity,behaviorAdjustments:{영상:6}};
+  expect(contestPresentation(item,profile).fit?.percent).toBe(66);
+  expect(contestPresentation({...item,title:"기회",interestSimilarities:{영상:.99}},profile).fit?.percent).toBe(79);
+  const user = {...online, accountProfile: {...online.accountProfile, eligibility_facts: {age_band: "AGE_25_29" as const}}};
+  expect(contestPresentation({...item,description:"지원 연령: 만 24세 이하"},user).fit).toBeUndefined();
+});
