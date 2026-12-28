@@ -1,5 +1,6 @@
 "use client";
 
+import { recordFit, useFitHistory } from "@/lib/hooks/useFitHistory";
 import { useInterestSimilarities } from "@/lib/hooks/useInterestSimilarities";
 import { useEffect, useState } from "react";
 import { track } from "@amplitude/unified";
@@ -66,14 +67,14 @@ function SectionEyebrow({ index, label }: { index: string; label: string }) {
   );
 }
 
-function HomepageApplyLink({ url, className = "" }: { url?: string; className?: string }) {
+function HomepageApplyLink({ url, onApply, className = "" }: { onApply: () => void; url?: string; className?: string }) {
   if (!url) return null;
   return (
     <a
       href={url}
       target="_blank"
       rel="noopener noreferrer"
-      onClick={() => track("Homepage Apply Clicked")}
+      onClick={() => { onApply(); track("Homepage Apply Clicked"); }}
       aria-label="홈페이지 지원 (새 탭)"
       className={`items-center justify-center gap-2 rounded-xl bg-indigo-600 px-4 py-3 text-sm font-semibold text-white transition-colors hover:bg-indigo-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 dark:bg-indigo-500 dark:hover:bg-indigo-400 dark:focus-visible:outline-indigo-400 ${className}`}
     >
@@ -95,6 +96,14 @@ export function OpportunityDetail({
   const toggleCompare = useAppStore((s) => s.toggleCompare);
   const hasHydrated = useAppStore((s) => s._hasHydrated);
 
+  const account = useAppStore(s => s.accountId);
+  const owner = hasHydrated && account && account === profile?.accountProfile?.account_id && opportunity.dataOrigin === "crawling" ? account : "";
+  const dismissed = useFitHistory(owner).some(r => r.id === opportunity.id && r.action === "dismiss");
+  useEffect(() => {
+    if (!owner) return;
+    const timer = setTimeout(() => recordFit(owner, opportunity.id, "view"), 3000);
+    return () => clearTimeout(timer);
+  }, [owner, opportunity.id]);
   const [enriched] = useInterestSimilarities([opportunity], hasHydrated ? profile : null);
   const { crawled, age, matchReason, fit } = contestPresentation(enriched, hasHydrated ? profile : null);
   const score =
@@ -199,7 +208,7 @@ export function OpportunityDetail({
               {opportunity.summary}
             </p>
 
-            <HomepageApplyLink
+            <HomepageApplyLink onApply={() => recordFit(owner, opportunity.id, "apply")}
               url={opportunity.applicationUrl}
               className="mt-4 inline-flex w-full lg:hidden"
             />
@@ -561,7 +570,7 @@ export function OpportunityDetail({
               <div className="my-4 border-t border-slate-100 dark:border-slate-800" />
 
               <div className="space-y-2">
-                <HomepageApplyLink
+                <HomepageApplyLink onApply={() => recordFit(owner, opportunity.id, "apply")}
                   url={opportunity.applicationUrl}
                   className="hidden w-full lg:inline-flex"
                 />
@@ -600,6 +609,11 @@ export function OpportunityDetail({
                   {comparing ? "비교함에서 제거" : "비교하기"}
                 </button>
 
+                {owner && <button type="button" aria-pressed={dismissed}
+                  className="w-full rounded-xl border px-3 py-2 text-sm"
+                  onClick={() => recordFit(owner, opportunity.id, dismissed ? "reset" : "dismiss")}>
+                  {dismissed ? "관심 없음 취소" : "관심 없음"}
+                </button>}
                 <ApplyPlanButton id={opportunity.id} className="w-full" />
               </div>
 
