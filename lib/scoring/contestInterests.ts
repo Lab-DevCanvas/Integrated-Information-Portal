@@ -6,6 +6,18 @@ import type { Opportunity, UserProfile } from "../types";
 const subject = /^(?:공모|모집|응모|참가|경진|대회|활동|채용|지원)\s*(?:분야|주제|부문|직무)\s*[:：]?\s*(.*)$/;
 const restricted = /금지|불가|제외|제한|유의|문의|제출\s*(?:방법|형식)/;
 // Optional tools, supporting materials and prohibited submissions are not core tasks.
+function subjectIndex(text: string, key: string) {
+  if (key === "개발") return softwareDevelopmentAt(text);
+  if (/^[a-z]+$/i.test(key)) return new RegExp("(?<![a-z0-9])"+key+"(?![a-z0-9])","i").exec(text)?.index;
+  const lower = text.toLowerCase();
+  if (!key) return;
+  for (let i = lower.indexOf(key); i >= 0; i = lower.indexOf(key, i + 1)) {
+    if (key.startsWith("영상") && /(?:운|경)영$/.test(lower.slice(0,i+1))) continue;
+    if (key === "환경" && /(?:개발|근무|업무|가정|보행|교육|학습|실행|작업|유해)\s*$/.test(lower.slice(0,i))) continue;
+    return i;
+  }
+}
+
 function incidental(quote: string, at: number, length: number) {
   const after = quote.slice(at + length).split(/[.!?。\n]/, 1)[0].slice(0, 65);
   return /(?:제출|사용|활용|참여|출품|응모|인정|허용|접수|제작).{0,12}(?:할\s*수\s*없|수\s*없|하지\s*(?:않|마)|안\s*됨|금지|불가|제외)/.test(after)
@@ -68,8 +80,7 @@ export function contestMatches(opp: Opportunity, profile: UserProfile | null) {
       if (tier && related && !best) best = { interest, evidence: related, tier: "연관 분야", points: 30 };
       for (const alias of aliases) {
         const key = alias.toLowerCase();
-        const at = /^[a-z]+$/i.test(key) ? new RegExp("(?<![a-z0-9])"+key+"(?![a-z0-9])","i").exec(quote)?.index :
-          key === "개발" ? softwareDevelopmentAt(quote) : quote.toLowerCase().indexOf(key);
+        const at = subjectIndex(quote,key);
         if (at == null || at < 0) continue;
         if (incidental(quote, at, alias.length)) continue;
         if (tier === "제목 일치") titleMatch = true;

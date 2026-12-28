@@ -162,3 +162,11 @@ it("rejects prohibited entries, optional tools and supporting media", () => {
   expect(result("공모 주제: AI 활용 허용")).toBeUndefined();
   expect(result("수행 과제: AI 서비스 구현\n참고자료: 영상 제작")).toBeDefined();
 });
+
+it("distinguishes overlapping words and keeps genuine compounds", () => {
+  const score = (title: string) => contestPresentation({...opportunity, title}, profile).fit?.percent;
+  expect(score("운영상황 공지")).toBeUndefined();
+  expect(score("경영상의 문제")).toBeUndefined();
+  expect(score("운영상황 및 홍보영상")).toBe(60);
+  expect(score("동영상 제작")).toBe(60);
+});
