@@ -38,3 +38,19 @@ it("keeps fresh dismissals even with many bookmarks", () => {
   const weights = actions([{id:"0",action:"dismiss",at:1}], saved, []);
   expect([...weights].at(-1)).toEqual(["0",-4]);
 });
+
+it("halves a two-week-old vote, expires views and discounts undated saves", () => {
+  const now=40*86400000;
+  const weights=actions([{id:"expired",at:1,action:"view"},{id:"recent",at:now,action:"dismiss"}],
+    ["old","new","undated"],[],{savedAt:{old:now-14*86400000,new:now},plannedAt:{}},now);
+  expect([...weights.values()].sort()).toEqual([-4,1,1,2]);
+  expect(weights.has("expired")).toBe(false);
+});
+
+it("selects the 50 most recent timestamps", () => {
+  const ids=Array.from({length:60},(_,i)=>String(i));
+  const weights=actions([],ids,[],{savedAt:Object.fromEntries(ids.map(id=>[id,100-Number(id)])),plannedAt:{}},110);
+  expect(weights.size).toBe(50);
+  expect(weights.has("0")).toBe(true);
+  expect(weights.has("59")).toBe(false);
+});

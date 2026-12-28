@@ -1,5 +1,5 @@
 import { actions, learnedPreferences } from "../scoring/behavior";
-import { useFitHistory } from "./useFitHistory";
+import { useFitHistory, useFitTimes } from "./useFitHistory";
 import { useAppStore } from "../store/useAppStore";
 import { useEffect, useMemo, useState } from "react";
 import { selectedInterests } from "../scoring/contestFit";
@@ -42,10 +42,11 @@ export function useInterestSimilarities(items: Opportunity[], profile: UserProfi
   const account = useAppStore(s => s.accountId);
   const ownerId = account && profile?.accountProfile?.account_id === account ? account : "";
   const history = useFitHistory(ownerId);
+  const times = useFitTimes(ownerId);
   const saved = useAppStore(s => s.savedIds);
   const planned = useAppStore(s => s.applyPlanIds);
-  const weights = useMemo(() => ownerId ? new Map([...actions(history, saved, planned)].slice(-50)) : new Map<string, number>(),
-    [ownerId, history, saved, planned]);
+  const weights = useMemo(() => ownerId ? actions(history, saved, planned, times) : new Map<string, number>(),
+    [ownerId, history, saved, planned, times]);
   const idsKey = JSON.stringify([...new Set([
     ...items.filter(x => x.dataOrigin === "crawling").map(x => x.id),
     ...weights.keys(),
