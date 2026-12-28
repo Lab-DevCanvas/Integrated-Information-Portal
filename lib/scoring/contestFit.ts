@@ -11,12 +11,15 @@ export function selectedInterests(profile: UserProfile | null) {
   return [...new Set([...(profile?.interests ?? []), ...(profile?.jobInterests ?? [])].map(s => s.trim()).filter(Boolean))];
 }
 
-// Fixed anchors keep the same score across pages. Most observed similarities
-// lie near 0.60. Reserve 80+ for explicit tasks or tracks.
+// Expand the dense 0.58–0.62 range without changing scores above 0.65.
+// Fixed anchors keep results independent of the current page and other users.
 export function similarityPoints(value: number) {
   if (value <= 0.5) return 0;
   if (value <= 0.57) return Math.max(1, Math.round((value - 0.5) * 100));
-  if (value <= 0.65) return Math.round(7 + (value - 0.57) * 600);
+  if (value <= 0.59) return Math.round(7 + (value - 0.57) * 450);
+  if (value <= 0.61) return Math.round(16 + (value - 0.59) * 1100);
+  if (value <= 0.63) return Math.round(38 + (value - 0.61) * 600);
+  if (value <= 0.65) return Math.round(50 + (value - 0.63) * 250);
   if (value <= 0.70) return Math.round(55 + (value - 0.65) * 200);
   return Math.min(79, Math.round(65 + (value - 0.70) * 100));
 }

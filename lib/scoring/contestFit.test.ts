@@ -74,8 +74,8 @@ it("uses stronger semantic evidence before combining preferences", () => {
 });
 
 it("spreads typical cosine values while preserving evidence tiers", () => {
-  expect([0.5, 0.57, 0.60, 0.65, 0.70, 0.80, 1].map(similarityPoints))
-    .toEqual([0, 7, 25, 55, 65, 75, 79]);
+  expect([0.5, 0.57, 0.59, 0.60, 0.61, 0.63, 0.65, 0.70, 0.80, 1].map(similarityPoints))
+    .toEqual([0, 7, 16, 27, 38, 50, 55, 65, 75, 79]);
   const points = Array.from({length: 2001}, (_, i) => similarityPoints(i / 1000 - 1));
   expect(points).toEqual([...points].sort((a, b) => a - b));
 });
