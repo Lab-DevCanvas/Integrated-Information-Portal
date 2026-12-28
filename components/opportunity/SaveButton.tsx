@@ -4,7 +4,7 @@ import { Bookmark } from "lucide-react";
 import { useAppStore } from "@/lib/store/useAppStore";
 import { IconTooltip } from "@/components/ui/IconTooltip";
 
-export function SaveButton({ id, className = "" }: { id: string; className?: string }) {
+export function SaveButton({ id, onSave, className = "" }: { onSave?: () => void; id: string; className?: string }) {
   const saved = useAppStore((s) => s.savedIds.includes(id));
   const toggleSaved = useAppStore((s) => s.toggleSaved);
 
@@ -16,6 +16,7 @@ export function SaveButton({ id, className = "" }: { id: string; className?: str
         e.preventDefault();
         e.stopPropagation();
         toggleSaved(id);
+        if (!saved && useAppStore.getState().savedIds.includes(id)) onSave?.();
       }}
       aria-label={saved ? "저장 취소" : "저장하기"}
       className={`inline-flex h-9 w-9 items-center justify-center rounded-full transition-colors ${

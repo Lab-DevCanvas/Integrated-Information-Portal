@@ -7,6 +7,8 @@ const METHODS: Record<string, string[]> = {
   "accounts/me": ["GET", "PATCH", "DELETE"],
   "accounts/me/home": ["GET"],
   "accounts/me/profile": ["GET", "PUT", "DELETE"],
+  "accounts/me/fit-counts": ["POST"],
+  "accounts/me/fit-history": ["GET", "POST"],
   "accounts/me/workspace": ["GET", "PUT"],
 };
 const sessionCookie = /^(taco_access|taco_refresh|taco_oauth_state)=/;

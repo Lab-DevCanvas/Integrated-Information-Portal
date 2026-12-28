@@ -1,3 +1,5 @@
+import {connectMetrics,confirmedSaves} from "./recommendationMetrics";
+import {connectFit, refreshFit} from "../hooks/useFitHistory";
 import { accountRequest, getProfile, type Account } from "@/lib/auth/client";
 import { useAppStore } from "@/lib/store/useAppStore";
 import { homeState, readMemberHome, type MemberHome } from "./memberHome";
@@ -46,6 +48,14 @@ export async function connectWorkspace(account: Account, home?: MemberHome) {
   let refreshPending = false;
   const requestRefresh = () => { refreshPending = true; void refresh?.(); };
   if (typeof window !== "undefined") {
+    connectMetrics(async data => {
+      await accountRequest("/accounts/me/fit-counts", {method:"POST",body:JSON.stringify(data),signal,keepalive:true});
+    },signal);
+    if (typeof document !== "undefined") connectFit(account.account_id, async change => {
+      const init = change ? {method:"POST",body:JSON.stringify({id:change.id,action:change.action})} : {};
+      const result = await accountRequest("/accounts/me/fit-history", {...init,signal});
+      return result.json();
+    },signal);
     try {
       channel = new BroadcastChannel("opfinde-workspace-sync");
       channel.onmessage = ({ data }) => {
@@ -85,6 +95,7 @@ export async function connectWorkspace(account: Account, home?: MemberHome) {
         }
         if (latest.revision < revision) return;
         revision = latest.revision;
+        refreshFit(account.account_id);
         acknowledged = JSON.stringify(latest.data);
         applyingRemote = true;
         try {
@@ -115,7 +126,9 @@ export async function connectWorkspace(account: Account, home?: MemberHome) {
         const response = await accountRequest("/accounts/me/workspace", { method: "PUT", signal, body: JSON.stringify({ revision, data }) });
         const saved: Workspace = await response.json();
         if (current !== epoch) return;
+        confirmedSaves(JSON.parse(acknowledged).savedIds, data.savedIds);
         revision = saved.revision; acknowledged = encoded;
+        refreshFit(account.account_id);
         try { channel?.postMessage({ type: "workspace-updated", accountId: account.account_id }); }
         catch { /* A notification failure must not turn a successful save into an error. */ }
         useAppStore.setState({ workspaceStatus: "ready", workspaceError: null });

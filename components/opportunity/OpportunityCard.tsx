@@ -1,3 +1,6 @@
+"use client";
+import {useEffect,useRef} from "react";
+import {count,attribute} from "@/lib/account/recommendationMetrics";
 import type { ContestFit } from "@/lib/scoring/contestFit";
 import { discoveryLabel } from "@/lib/discovery";
 import Link from "next/link";
@@ -21,9 +24,39 @@ interface OpportunityCardProps {
 
 export function OpportunityCard({ opportunity, hideOrganizer, score, matchReason, eligibilityStatus, fit }: OpportunityCardProps) {
   const status = eligibilityStatus ?? score?.eligibilityJudgement.overall;
+  const node = useRef<HTMLDivElement>(null);
+  const seen = useRef<string | null>(null);
+  const eligible = status !== "fail" && fit !== undefined;
+  const id = opportunity.id;
+  function interact(click:boolean) {
+    if (!eligible) return;
+    if (seen.current !== id) {
+      seen.current = id;
+      count("viewed");
+    }
+    attribute(id,click);
+  }
+  useEffect(() => {
+    if (!node.current || !eligible || seen.current === id || typeof IntersectionObserver === "undefined") return;
+    const observer = new IntersectionObserver(entries => {
+      if (!document.hidden && seen.current !== id && entries.some(entry => entry.intersectionRatio >= .5)) {
+        seen.current = id;
+        count("viewed");
+        observer.disconnect();
+      }
+    }, {threshold:.5});
+    const target = node.current;
+    const watch = () => {
+      observer.disconnect();
+      if (!document.hidden && seen.current !== id) observer.observe(target);
+    };
+    watch();
+    document.addEventListener("visibilitychange",watch);
+    return () => { observer.disconnect(); document.removeEventListener("visibilitychange",watch); };
+  },[eligible,id]);
   return (
     <Card className="group p-4 transition-shadow hover:shadow-md sm:p-5">
-      <div className="flex items-start gap-3 sm:gap-4">
+      <div ref={node} className="flex items-start gap-3 sm:gap-4">
         {status === "fail" && opportunity.dataOrigin === "crawling" ? <span className="shrink-0 rounded-xl bg-rose-50 p-2 text-xs font-semibold text-rose-700">지원 대상 아님</span> : <ScoreBadge score={fit?.percent ?? score?.totalScore} />}
 
         <div className="min-w-0 flex-1">
@@ -36,7 +69,7 @@ export function OpportunityCard({ opportunity, hideOrganizer, score, matchReason
               </>
             )}
           </div>
-          <Link href={`/opportunities/${opportunity.id}`}>
+          <Link onClick={() => interact(true)} href={`/opportunities/${opportunity.id}`}>
             <h3 className="mb-1.5 line-clamp-1 text-base font-bold text-slate-900 group-hover:text-indigo-700 sm:text-lg dark:text-slate-50 dark:group-hover:text-indigo-400">
               {opportunity.title}
             </h3>
@@ -45,7 +78,7 @@ export function OpportunityCard({ opportunity, hideOrganizer, score, matchReason
         </div>
 
         <div className="flex shrink-0 flex-col gap-2">
-          <SaveButton id={opportunity.id} />
+          <SaveButton onSave={() => interact(false)} id={opportunity.id} />
           <CompareButton id={opportunity.id} />
         </div>
       </div>
