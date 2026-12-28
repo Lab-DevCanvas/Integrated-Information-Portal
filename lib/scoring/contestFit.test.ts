@@ -170,3 +170,13 @@ it("distinguishes overlapping words and keeps genuine compounds", () => {
   expect(score("운영상황 및 홍보영상")).toBe(60);
   expect(score("동영상 제작")).toBe(60);
 });
+
+it("ignores negative terms, application documents and rewards", () => {
+  const evaluate = (description: string) => contestPresentation({...opportunity, title:"작품 공모",description},
+    makeProfile({interests:["영상","AI"],jobInterests:[]})).fit;
+  for(const line of ["AI 창작 및 표절한 작품은 응모 자격 미달로 접수를 받지 않습니다.",
+    "특전: 유튜브 홍보 영상 제작", "영상 제작사와 집필 계약이 없어야 합니다", "댄스 영상 또는 오디오 파일", "카메라 영상 분석"]) {
+    expect(evaluate(line)).toBeUndefined();
+  }
+  expect(evaluate("수행 과제: 홍보 영상 제작")?.percent).toBe(91);
+});

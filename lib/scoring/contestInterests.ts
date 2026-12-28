@@ -20,7 +20,8 @@ function subjectIndex(text: string, key: string) {
 
 function incidental(quote: string, at: number, length: number) {
   const after = quote.slice(at + length).split(/[.!?。\n]/, 1)[0].slice(0, 65);
-  return /(?:제출|사용|활용|참여|출품|응모|인정|허용|접수|제작).{0,12}(?:할\s*수\s*없|수\s*없|하지\s*(?:않|마)|안\s*됨|금지|불가|제외)/.test(after)
+  return /자격\s*미달|받지\s*않|이용하지\s*않|사용하지\s*않|순수\s*창작물이어야|계약이?\s*없어야/.test(after)
+    || /(?:제출|사용|활용|참여|출품|응모|인정|허용|접수|제작).{0,12}(?:할\s*수\s*없|수\s*없|하지\s*(?:않|마)|안\s*됨|금지|불가|제외)/.test(after)
     || /^(?:을|를|의|로|으로)?\s*(?:사용|활용|이용|첨부|제출|제작)?\s*(?:적극\s*)?(?:사용|활용|첨부)?\s*(?:가능|허용|권장|선택\s*사항|참고|예시)/.test(after)
     || /(?:예시|참고\s*자료|보조\s*자료)\s*[:：]?\s*$/.test(quote.slice(0, at));
 }
@@ -66,7 +67,7 @@ export function contestMatches(opp: Opportunity, profile: UserProfile | null) {
       if (quote) evidence.push({quote, tier: section === "fields" ? "선택 부문" : "핵심 과제", task: true});
     } else {
       if (!clean || /^[●○■□▶◆※#]/.test(line.trim()) || restricted.test(clean) ||
-          /^(?:접수|신청|참가 자격|지원 자격|시상|심사|공모 일정|일정|혜택|유의|문의)/.test(clean)) section = undefined;
+          /^(?:접수|신청|참가 자격|지원 자격|특전|지원 내용|응모 자격|시상|심사|공모 일정|일정|혜택|유의|문의)/.test(clean)) section = undefined;
       if (clean) evidence.push({quote: clean, tier: section === "fields" ? "선택 부문" : section === "task" ? "핵심 과제" : undefined, task: true});
     }
   }
@@ -75,13 +76,14 @@ export function contestMatches(opp: Opportunity, profile: UserProfile | null) {
     let titleMatch = false;
     const aliases = groups.find(group => group.some(s => s.toLowerCase() === interest.toLowerCase())) ?? [interest];
     for (const {quote, tier, task} of evidence) {
-      if (restricted.test(quote) || /가이드|참고자료|특강|멘토링 제공|멘토 특전|경품|혜택|심사위원|우대사항|제출 형식/.test(quote)) continue;
+      if (restricted.test(quote) || /특전|자격\s*미달|지원\s*내용|지원\s*자격|응모\s*자격|가이드|참고자료|특강|멘토링 제공|멘토 특전|경품|혜택|심사위원|우대사항|제출 형식/.test(quote)) continue;
       const related = relatedTopics[aliases[0]]?.find(term => quote.includes(term));
       if (tier && related && !best) best = { interest, evidence: related, tier: "연관 분야", points: 30 };
       for (const alias of aliases) {
         const key = alias.toLowerCase();
         const at = subjectIndex(quote,key);
         if (at == null || at < 0) continue;
+        if (aliases[0] === "영상" && /영상\s*제작사|영상\s*분석|자기소개\s*영상|영상\s*(?:또는\s*오디오\s*)?파일/.test(quote) && !/영상\s*(?:제작(?!사)|편집)\s*(?:부문|담당|직무)/.test(quote)) continue;
         if (incidental(quote, at, alias.length)) continue;
         if (tier === "제목 일치") titleMatch = true;
         const after = quote.slice(at + alias.length, at + alias.length + 32);
