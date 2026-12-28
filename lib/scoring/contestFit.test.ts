@@ -175,8 +175,17 @@ it("ignores negative terms, application documents and rewards", () => {
   const evaluate = (description: string) => contestPresentation({...opportunity, title:"작품 공모",description},
     makeProfile({interests:["영상","AI"],jobInterests:[]})).fit;
   for(const line of ["AI 창작 및 표절한 작품은 응모 자격 미달로 접수를 받지 않습니다.",
-    "특전: 유튜브 홍보 영상 제작", "영상 제작사와 집필 계약이 없어야 합니다", "댄스 영상 또는 오디오 파일", "카메라 영상 분석"]) {
+    "특전: 유튜브 홍보 영상 제작", "영상 제작사와 집필 계약이 없어야 합니다", "댄스 영상 또는 오디오 파일", "공모 분야: 사진 및 영상이 첨부되었는지 확인", "카메라 영상 분석"]) {
     expect(evaluate(line)).toBeUndefined();
   }
   expect(evaluate("수행 과제: 홍보 영상 제작")?.percent).toBe(91);
+});
+
+it("uses topic evidence for ambiguous semantic matches", () => {
+  for (const [interest,title] of [["금융","미국주식 투자"],["환경","기후 위기 캠페인"],["데이터 분석","통계 분석"]]) {
+    const score = (title:string) => contestPresentation({...opportunity,title,interestSimilarities:{[interest]:0.61}},
+      makeProfile({interests:[interest],jobInterests:[]})).fit?.percent;
+    expect(score(title)).toBe(50);
+    expect(score("일반 모집")).toBe(29);
+  }
 });

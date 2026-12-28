@@ -24,6 +24,23 @@ export function similarityPoints(value: number) {
   return Math.min(79, Math.round(65 + (value - 0.70) * 100));
 }
 
+const topicTerms = new Map([
+  ["금융", /금융|재테크|자산\s*관리|주식\s*투자|증권|투자\s*전략|보험\s*상품|경제\s*분석|전산회계/],
+  ["환경", /친환경|탄소\s*(?:중립|배출|감축)|기후\s*(?:위기|변화|행동|액션)|생태계|신재생에너지|자원\s*순환|환경\s*(?:보호|보전|문제|정책|교육|재난|캠페인)|지구온난화/],
+  ["데이터분석", /데이터\s*(?:분석|전처리|시각화|라벨링)|통계\s*분석|탐색적\s*분석|빅데이터|머신러닝|데이터를.{0,14}분석|\bEDA\b/i],
+]);
+
+function topicPoints(interest: string, value: number, opportunity: Opportunity) {
+  const points = similarityPoints(value);
+  const terms = topicTerms.get(interest.replace(/\s/g, ""));
+  if (!terms) return points;
+  const subject = terms.test(opportunity.title) || opportunity.description.split(/\r?\n/).some(line =>
+    terms.test(line) && !/문의|지원\s*자격|우대|금지|불가|입금|개인정보|특전|제출\s*서류/.test(line)
+    && /교육|실습|분석|과제|프로젝트|직무|캠페인|공모|주제|부문|활동|투자|멘토링/.test(line));
+  if (subject) return points === 0 ? 0 : Math.min(79, points + Math.min(points, 12));
+  return Math.round(points * 0.75);
+}
+
 export function contestFit(profile: UserProfile | null, opportunity: Opportunity, best?: {interest: string; tier: string; points: number}): ContestFit | undefined {
   if (!profile) return;
   const interests = selectedInterests(profile);
@@ -36,7 +53,7 @@ export function contestFit(profile: UserProfile | null, opportunity: Opportunity
   for (const interest of interests) {
     const similarity = opportunity.interestSimilarities?.[interest];
     if (typeof similarity !== "number" || !Number.isFinite(similarity) || similarity < -1 || similarity > 1) continue;
-    const points = similarityPoints(similarity);
+    const points = topicPoints(interest, similarity, opportunity);
     if (!field || points > field.points) field = {interest, points, tier: "내용 유사도"};
   }
   const reason = field && (field.points === 0

@@ -12,7 +12,8 @@ function subjectIndex(text: string, key: string) {
   const lower = text.toLowerCase();
   if (!key) return;
   for (let i = lower.indexOf(key); i >= 0; i = lower.indexOf(key, i + 1)) {
-    if (key.startsWith("영상") && /(?:운|경)영$/.test(lower.slice(0,i+1))) continue;
+    if (key.startsWith("영상") && /[운경]$/.test(lower.slice(0,i))) continue;
+    if (key === "환경" && /(?:축제장|변화하는)\s*$/.test(lower.slice(0,i))) continue;
     if (key === "환경" && /(?:개발|근무|업무|가정|보행|교육|학습|실행|작업|유해)\s*$/.test(lower.slice(0,i))) continue;
     return i;
   }
@@ -83,7 +84,7 @@ export function contestMatches(opp: Opportunity, profile: UserProfile | null) {
         const key = alias.toLowerCase();
         const at = subjectIndex(quote,key);
         if (at == null || at < 0) continue;
-        if (aliases[0] === "영상" && /영상\s*제작사|영상\s*분석|자기소개\s*영상|영상\s*(?:또는\s*오디오\s*)?파일/.test(quote) && !/영상\s*(?:제작(?!사)|편집)\s*(?:부문|담당|직무)/.test(quote)) continue;
+        if (aliases[0] === "영상" && /영상\s*제작사|영상\s*분석|자기소개\s*영상|영상\s*(?:또는\s*오디오\s*)?파일|영상(?:이|을)?\s*첨부/.test(quote) && !/영상\s*(?:제작(?!사)|편집)\s*(?:부문|담당|직무)/.test(quote)) continue;
         if (incidental(quote, at, alias.length)) continue;
         if (tier === "제목 일치") titleMatch = true;
         const after = quote.slice(at + alias.length, at + alias.length + 32);
