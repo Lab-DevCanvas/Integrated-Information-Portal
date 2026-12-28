@@ -32,3 +32,9 @@ it("keeps accounts separate and permits undo", () => {
     expect(storage.get("fit-v1:two")).toContain("apply");
   } finally { vi.unstubAllGlobals(); }
 });
+
+it("keeps fresh dismissals even with many bookmarks", () => {
+  const saved = Array.from({length:100}, (_,i) => String(i));
+  const weights = actions([{id:"0",action:"dismiss",at:1}], saved, []);
+  expect([...weights].at(-1)).toEqual(["0",-4]);
+});

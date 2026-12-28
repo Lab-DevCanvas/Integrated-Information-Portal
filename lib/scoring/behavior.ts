@@ -6,7 +6,9 @@ export function actions(history: Signal[], saved: string[], planned: string[]) {
   for (const id of planned) weights.set(id, 3);
   for (const row of history) {
     const weight = row.action === "dismiss" ? -4 : row.action === "apply" ? 3 : 0.5;
-    weights.set(row.id, weight < 0 ? weight : Math.max(weight, weights.get(row.id) ?? 0));
+    const previous = weights.get(row.id) ?? 0;
+    weights.delete(row.id);
+    weights.set(row.id, weight < 0 ? weight : Math.max(weight, previous));
   }
   return weights;
 }
