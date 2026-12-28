@@ -151,8 +151,12 @@ async function readFeed<T>(url: URL, signal: AbortSignal): Promise<T> {
   return res.json();
 }
 
+export type CalendarRow = Pick<ActivityDTO, "id" | "title" | "source" | "category" | "period_status" | "period_start" | "period_end">;
+
 export function fetchCalendar(signal: AbortSignal) {
-  return readFeed<ActivityListResponse>(apiUrl("/activities/calendar"), signal);
+  const url = apiUrl("/activities/calendar");
+  url.searchParams.set("view", "dates");
+  return readFeed<{ total: number; items: CalendarRow[] }>(url, signal);
 }
 
 export function fetchHome(signal: AbortSignal) {

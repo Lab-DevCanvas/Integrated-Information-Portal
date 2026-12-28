@@ -3,15 +3,15 @@
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { ChevronLeft, ChevronRight } from "lucide-react";
-import { buildCalendarEventsByDate } from "@/lib/calendar";
+import { buildCalendarEventsByDate, type CalendarItem } from "@/lib/calendar";
 import { OPPORTUNITY_TYPE_LABELS } from "@/lib/constants";
 import { dateKey } from "@/lib/mock/dateHelpers";
 import { fetchCalendar } from "@/lib/api/crawlingClient";
 import { fetchCrawledOpportunities } from "@/lib/api/fetchCrawledOpportunities";
-import { mapActivityToOpportunity } from "@/lib/api/mapActivityToOpportunity";
+import { resolveTaxonomy } from "@/lib/api/mapActivityToOpportunity";
 import { Button } from "@/components/ui/Button";
 import { Chip } from "@/components/ui/Chip";
-import type { Opportunity, OpportunityType } from "@/lib/types";
+import type { OpportunityType } from "@/lib/types";
 import { DayEventsModal } from "./DayEventsModal";
 
 const WEEKDAY_LABELS = ["일", "월", "화", "수", "목", "금", "토"];
@@ -40,14 +40,19 @@ export function CalendarGrid() {
   const [modalDate, setModalDate] = useState<Date | null>(null);
   const [typeFilter, setTypeFilter] = useState<OpportunityType[]>([]);
 
-  const [allOpportunities, setItems] = useState<Opportunity[]>([]);
+  const [allOpportunities, setItems] = useState<CalendarItem[]>([]);
   const [failed, setFailed] = useState(false);
   const [attempt, retry] = useState(0);
   useEffect(() => {
     const controller = new AbortController();
     const { signal } = controller;
     fetchCalendar(signal)
-      .then(page => page.items.filter(item => item.period_status !== "expired").map(mapActivityToOpportunity))
+      .then(page => page.items.filter(item => item.period_status !== "expired").map(item => ({
+        id: item.id, title: item.title?.trim() || "(제목 미상)",
+        applyStartDate: item.period_start ?? "", applyEndDate: item.period_end ?? "",
+        isAlwaysOpen: item.period_status === "always_open",
+        opportunityType: resolveTaxonomy(item).opportunityType,
+      })))
       .catch(() => {
         signal.throwIfAborted();
         return fetchCrawledOpportunities();

@@ -1,6 +1,8 @@
 import { dateKey } from "./mock/dateHelpers";
 import type { Opportunity } from "./types";
 
+export type CalendarItem = Pick<Opportunity, "id" | "title" | "applyStartDate" | "applyEndDate" | "isAlwaysOpen" | "opportunityType">;
+
 export type CalendarEventType = "start" | "deadline";
 
 export interface CalendarEvent {
@@ -11,7 +13,7 @@ export interface CalendarEvent {
   date: string;
 }
 
-function eventsForOpportunity(o: Opportunity): CalendarEvent[] {
+function eventsForOpportunity(o: CalendarItem): CalendarEvent[] {
   const events: CalendarEvent[] = [
     { id: `${o.id}-start`, opportunityId: o.id, title: o.title, type: "start", date: o.applyStartDate },
   ];
@@ -22,7 +24,7 @@ function eventsForOpportunity(o: Opportunity): CalendarEvent[] {
   return events.filter((event) => Number.isFinite(new Date(event.date).getTime()));
 }
 
-export function buildCalendarEventsByDate(opportunities: Opportunity[]): Map<string, CalendarEvent[]> {
+export function buildCalendarEventsByDate(opportunities: CalendarItem[]): Map<string, CalendarEvent[]> {
   const byDate = new Map<string, CalendarEvent[]>();
 
   for (const o of opportunities) {

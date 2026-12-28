@@ -17,7 +17,7 @@ interface Taxonomy {
   benefitType: Opportunity["benefitType"];
 }
 
-function resolveTaxonomy(activity: ActivityDTO): Taxonomy {
+export function resolveTaxonomy(activity: Pick<ActivityDTO, "category" | "source">): Taxonomy {
   switch (activity.category) {
     case "contest":
       return { opportunityType: "contest", categoryId: "contest", subCategoryId: "contest", benefitType: "상금" };

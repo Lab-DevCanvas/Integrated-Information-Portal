@@ -25,6 +25,11 @@ describe("crawling route handler", () => {
       "http://backend.test:8000/activities/browse?keyword=AI", "http://backend.test:8000/activities/calendar",
     ]);
   });
+  it("returns only calendar fields for a dates request", async () => {
+    fetchMock.mockResolvedValue(Response.json({ total: 1, items: [{ id: "a", title: "모집", summary: "본문", period_end: "2027-01-01" }] }));
+    const result = await GET(new Request("http://frontend.test/api/crawling/activities/calendar?view=dates"), params(["activities","calendar"]));
+    expect(await result.json()).toEqual({ total: 1, items: [{ id: "a", title: "모집", period_end: "2027-01-01" }] });
+  });
   it("rejects removed operations routes before reaching the backend", async () => {
     for (const path of [["source-configs"], ["crawl-jobs", "123"], ["raw", "linkareer"], ["health"]]) {
       const result = await GET(new Request(`http://frontend.test/api/crawling/${path.join("/")}`), params(path));

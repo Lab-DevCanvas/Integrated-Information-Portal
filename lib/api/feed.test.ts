@@ -41,7 +41,7 @@ it("requests the full calendar sample once", async () => {
   const request = mockFeed({ total: 0, items: [] });
   await fetchCalendar(new AbortController().signal);
   expect(request).toHaveBeenCalledTimes(1);
-  expect(request.mock.calls[0][0]).toBe("https://portal.test/api/crawling/activities/calendar");
+  expect(request.mock.calls[0][0]).toBe("https://portal.test/api/crawling/activities/calendar?view=dates");
 });
 
 it("passes the keyword with the selected category and page", async () => {

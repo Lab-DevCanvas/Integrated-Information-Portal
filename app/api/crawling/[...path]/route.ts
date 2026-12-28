@@ -1,4 +1,4 @@
-import { getCrawlingApiBaseUrl } from "@/lib/api/crawlingClient";
+import { getCrawlingApiBaseUrl, type ActivityListResponse } from "@/lib/api/crawlingClient";
 import { allowedCrawlingRoute } from "@/lib/api/crawlingProxy";
 
 async function forward(request: Request, { params }: { params: Promise<{ path: string[] }> }) {
@@ -17,6 +17,12 @@ async function forward(request: Request, { params }: { params: Promise<{ path: s
       method: "GET", cache: "no-store",
       headers: { "Content-Type": "application/json" }, signal: AbortSignal.any([request.signal, AbortSignal.timeout(8000)]),
     });
+    if (response.ok && path.join("/") === "activities/calendar" && incoming.searchParams.get("view") === "dates") {
+      const data = await response.json() as ActivityListResponse;
+      const items = data.items.map(({ id, title, source, category, period_status, period_start, period_end }) =>
+        ({ id, title, source, category, period_status, period_start, period_end }));
+      return Response.json({ items, total: data.total }, { headers: { "Cache-Control": "no-store" } });
+    }
     return new Response(await response.text(), {
       status: response.status,
       headers: { "Content-Type": "application/json", "Cache-Control": "no-store" },
