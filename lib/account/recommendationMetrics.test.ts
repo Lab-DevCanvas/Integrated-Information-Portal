@@ -51,3 +51,20 @@ it("retries failed actions on focus and ignores different owners", async () => {
   );
   controller.abort();
 });
+it("keeps variants distinct through bookmark confirmation", async () => {
+  vi.useFakeTimers();
+  vi.stubGlobal("window", new EventTarget());
+  const controller = new AbortController();
+  const send = vi.fn(async () => {});
+  connectMetrics(send, controller.signal);
+  count("viewed", "80", "A");
+  count("viewed", "80", "B");
+  attribute("x", true, "80", "B");
+  confirmedSaves([], ["x"]);
+  await vi.advanceTimersByTimeAsync(1600);
+  expect(send.mock.calls).toEqual([
+    [{ variant: "A", band: "80", viewed: 1, clicked: 0, saved: 0 }],
+    [{ variant: "B", band: "80", viewed: 1, clicked: 1, saved: 1 }],
+  ]);
+  controller.abort();
+});

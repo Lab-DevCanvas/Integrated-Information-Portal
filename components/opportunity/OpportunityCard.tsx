@@ -30,21 +30,22 @@ export function OpportunityCard({ opportunity, hideOrganizer, score, matchReason
   const eligible = status !== "fail" && fit !== undefined;
   const id = opportunity.id;
   const band=scoreBand(fit?.percent??0);
-  const exposure=id+"-"+band;
+  const group=opportunity.experiment;
+  const exposure=id+"-"+band+"-"+group;
   function interact(click:boolean) {
     if (!eligible) return;
     if (!seen.current.has(exposure)) {
       seen.current.add(exposure);
-      count("viewed",band);
+      count("viewed",band,group);
     }
-    attribute(id,click,band);
+    attribute(id,click,band,group);
   }
   useEffect(() => {
     if (!node.current || !eligible || seen.current.has(exposure) || typeof IntersectionObserver === "undefined") return;
     const observer = new IntersectionObserver(entries => {
       if (!document.hidden && !seen.current.has(exposure) && entries.some(entry => entry.intersectionRatio >= .5)) {
         seen.current.add(exposure);
-        count("viewed",band);
+        count("viewed",band,group);
         observer.disconnect();
       }
     }, {threshold:.5});
@@ -56,7 +57,7 @@ export function OpportunityCard({ opportunity, hideOrganizer, score, matchReason
     watch();
     document.addEventListener("visibilitychange",watch);
     return () => { observer.disconnect(); document.removeEventListener("visibilitychange",watch); };
-  },[eligible,exposure,band]);
+  },[eligible,exposure,band,group]);
   return (
     <Card className="group p-4 transition-shadow hover:shadow-md sm:p-5">
       <div ref={node} className="flex items-start gap-3 sm:gap-4">

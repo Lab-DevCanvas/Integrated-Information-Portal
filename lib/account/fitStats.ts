@@ -1,4 +1,8 @@
-export type Day = Counts & { day: string; bands?: Record<string, Counts> };
+export type Day = Counts & {
+  day: string;
+  variants?: Record<string, Counts>;
+  bands?: Record<string, Counts>;
+};
 type Counts = {
   viewed: number;
   clicked: number;

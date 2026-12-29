@@ -101,6 +101,7 @@ function Dashboard() {
               </div>
             ))}
           </div>
+          <Experiment days={days} />
           <BandTable days={days} />
           <div className={panel}>
             <div className="flex items-center justify-between">
@@ -272,6 +273,54 @@ function BandTable({ days }: { days: Day[] }) {
         바뀌면 같은 카드도 새 구간에서 한 번 더 집계합니다. 구간 미분류 기록은
         전체 합계에만 포함합니다. 노출이 적거나 카드 위치가 다르면 비율 차이가
         커질 수 있습니다.
+      </p>
+    </section>
+  );
+}
+
+function Experiment({ days }: { days: Day[] }) {
+  const rows = ["A", "B"].map((group) => ({
+    group,
+    ...totals(
+      days.flatMap((d) => (d.variants?.[group] ? [d.variants[group]] : [])),
+    ),
+  }));
+  const [a, b] = rows;
+  function difference(key: "clicked" | "saved") {
+    if (!a.viewed || !b.viewed) return "비교 대기";
+    const value = 100 * (b[key] / b.viewed - a[key] / a.viewed);
+    return (value > 0 ? "+" : "") + value.toFixed(2) + "%p";
+  }
+  return (
+    <section className={panel}>
+      <h2 className="font-bold text-lg">추천 방식 A/B 비교</h2>
+      <p className="my-2 text-sm text-slate-500">
+        A는 기존 추천, B는 저장 공고 유사도와 추천순 다양성 보정을 적용합니다.
+      </p>
+      <div className="grid gap-3 sm:grid-cols-2">
+        {rows.map((row) => (
+          <div
+            key={row.group}
+            className="rounded-xl bg-slate-50 p-4 dark:bg-slate-800"
+          >
+            <strong>
+              {row.group} · 노출 {format(row.viewed)}건
+            </strong>
+            <p className="mt-2">
+              클릭 {format(row.clicked)}건 ({rate(row.clicked, row.viewed)})
+            </p>
+            <p>
+              저장 {format(row.saved)}건 ({rate(row.saved, row.viewed)})
+            </p>
+          </div>
+        ))}
+      </div>
+      <p className="mt-4 font-medium">
+        B − A　클릭률 {difference("clicked")} · 저장률 {difference("saved")}
+      </p>
+      <p className="mt-2 text-xs text-slate-500">
+        그룹이 기록된 노출만 집계합니다. 같은 계정의 반복 노출이 포함되며 이
+        수치만으로 통계적 유의성을 판단할 수 없습니다.
       </p>
     </section>
   );
