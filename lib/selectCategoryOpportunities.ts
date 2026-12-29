@@ -1,3 +1,4 @@
+import {diversify} from "./scoring/related";
 import { daysUntil } from "./mock/dateHelpers";
 import { presentOpportunity } from "./scoring/presentation";
 import type { CategoryId, ExperienceLevel, Opportunity, OpportunityType, RegionCode, UserProfile } from "./types";
@@ -79,6 +80,7 @@ export function selectCategoryOpportunities({ allOpportunities, categoryIds, typ
       break;
     default:
       scored.sort((a, b) => Number(!!a.age?.failed) - Number(!!b.age?.failed) || (b.fit?.percent ?? -1) - (a.fit?.percent ?? -1) || b.matchCount - a.matchCount || (b.score?.totalScore ?? 0) - (a.score?.totalScore ?? 0));
+      if(scored[0]?.opportunity.experiment==="B")return diversify(scored);
   }
 
   return scored;

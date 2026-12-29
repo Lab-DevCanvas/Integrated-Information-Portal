@@ -197,3 +197,9 @@ it("keeps behavior below semantic ceiling and respects age", () => {
   const user = {...online, accountProfile: {...online.accountProfile, eligibility_facts: {age_band: "AGE_25_29" as const}}};
   expect(contestPresentation({...item,description:"지원 연령: 만 24세 이하"},user).fit).toBeUndefined();
 });
+
+it("explains related bonus and respects negative feedback",()=>{
+ const item={...opportunity,relatedSimilarity:.92};
+ expect(contestPresentation(item,profile).fit).toMatchObject({percent:66,explanation:expect.stringContaining("저장 공고")});
+ expect(contestPresentation({...item,behaviorAdjustments:{영상:-4}},profile).fit?.percent).toBe(56);
+});
