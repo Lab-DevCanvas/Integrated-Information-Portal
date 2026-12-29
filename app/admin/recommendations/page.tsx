@@ -3,7 +3,7 @@ import { useState, useEffect } from "react";
 import Link from "next/link";
 import { useAuth } from "@/components/auth/AuthProvider";
 import { accountRequest } from "@/lib/auth/client";
-import { totals, rate, type Day } from "@/lib/account/fitStats";
+import { bandRows, totals, rate, type Day } from "@/lib/account/fitStats";
 
 const format = (n: number) => n.toLocaleString("ko-KR");
 const panel =
@@ -101,6 +101,7 @@ function Dashboard() {
               </div>
             ))}
           </div>
+          <BandTable days={days} />
           <div className={panel}>
             <div className="flex items-center justify-between">
               <h2 className="font-bold">일별 추이</h2>
@@ -188,6 +189,90 @@ function Dashboard() {
           </p>
         </>
       )}
+    </section>
+  );
+}
+
+function BandTable({ days }: { days: Day[] }) {
+  const rows = bandRows(days);
+  const known = totals(rows);
+  const all = totals(days);
+  const high = totals(rows.slice(0, 2));
+  const mid = rows.find((r) => r.band === "50")!;
+  const delta = (key: "clicked" | "saved") => {
+    if (!high.viewed || !mid.viewed) return "비교 대기";
+    const diff = 100 * (high[key] / high.viewed - mid[key] / mid.viewed);
+    return (diff > 0 ? "+" : "") + diff.toFixed(1) + "%p";
+  };
+  return (
+    <section className={panel}>
+      <h2 className="text-lg font-bold">추천 점수별 반응</h2>
+      <p className="mt-1 text-sm text-slate-500">
+        점수가 확인된 노출 {format(known.viewed)}건 · 구간 미분류{" "}
+        {format(all.viewed - known.viewed)}건
+      </p>
+      <div className="my-4 rounded-xl bg-indigo-50 p-4 dark:bg-indigo-950">
+        <h3 className="font-semibold">80% 이상과 50%대 비교</h3>
+        <p className="mt-1 text-sm">
+          노출 {format(high.viewed)}건 대 {format(mid.viewed)}건
+        </p>
+        <div className="mt-3 flex flex-wrap gap-6 text-sm">
+          <span>
+            클릭률 차이 <strong>{delta("clicked")}</strong>
+          </span>
+          <span>
+            저장률 차이 <strong>{delta("saved")}</strong>
+          </span>
+        </div>
+      </div>
+      {!known.viewed && (
+        <p className="mb-3 text-sm">
+          이 기간에 점수와 함께 집계된 노출이 없습니다.
+        </p>
+      )}
+      <div className="overflow-x-auto">
+        <table className="w-full min-w-[500px] text-right text-sm">
+          <caption className="sr-only">
+            카드에 표시된 점수별 반응 건수와 비율
+          </caption>
+          <thead>
+            <tr>
+              {["점수", "노출", "클릭", "클릭률", "저장", "저장률"].map((h) => (
+                <th key={h} className="py-2 first:text-left">
+                  {h}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((r) => (
+              <tr
+                key={r.band}
+                className="border-t border-slate-100 dark:border-slate-800"
+              >
+                <th scope="row" className="py-3 text-left font-medium">
+                  {r.label}
+                </th>
+                <td>{format(r.viewed)}</td>
+                <td>{format(r.clicked)}</td>
+                <td className="font-semibold text-indigo-600 dark:text-indigo-300">
+                  {rate(r.clicked, r.viewed)}
+                </td>
+                <td>{format(r.saved)}</td>
+                <td className="font-semibold text-teal-700 dark:text-teal-300">
+                  {rate(r.saved, r.viewed)}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <p className="mt-4 text-xs leading-5 text-slate-500">
+        차이는 80% 이상 구간의 비율에서 50%대 비율을 뺀 값입니다. 점수 구간이
+        바뀌면 같은 카드도 새 구간에서 한 번 더 집계합니다. 구간 미분류 기록은
+        전체 합계에만 포함합니다. 노출이 적거나 카드 위치가 다르면 비율 차이가
+        커질 수 있습니다.
+      </p>
     </section>
   );
 }

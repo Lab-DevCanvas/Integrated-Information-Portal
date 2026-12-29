@@ -1,5 +1,6 @@
 "use client";
 import {useEffect,useRef} from "react";
+import {scoreBand} from "@/lib/account/fitStats";
 import {count,attribute} from "@/lib/account/recommendationMetrics";
 import type { ContestFit } from "@/lib/scoring/contestFit";
 import { discoveryLabel } from "@/lib/discovery";
@@ -25,35 +26,37 @@ interface OpportunityCardProps {
 export function OpportunityCard({ opportunity, hideOrganizer, score, matchReason, eligibilityStatus, fit }: OpportunityCardProps) {
   const status = eligibilityStatus ?? score?.eligibilityJudgement.overall;
   const node = useRef<HTMLDivElement>(null);
-  const seen = useRef<string | null>(null);
+  const seen = useRef(new Set<string>());
   const eligible = status !== "fail" && fit !== undefined;
   const id = opportunity.id;
+  const band=scoreBand(fit?.percent??0);
+  const exposure=id+"-"+band;
   function interact(click:boolean) {
     if (!eligible) return;
-    if (seen.current !== id) {
-      seen.current = id;
-      count("viewed");
+    if (!seen.current.has(exposure)) {
+      seen.current.add(exposure);
+      count("viewed",band);
     }
-    attribute(id,click);
+    attribute(id,click,band);
   }
   useEffect(() => {
-    if (!node.current || !eligible || seen.current === id || typeof IntersectionObserver === "undefined") return;
+    if (!node.current || !eligible || seen.current.has(exposure) || typeof IntersectionObserver === "undefined") return;
     const observer = new IntersectionObserver(entries => {
-      if (!document.hidden && seen.current !== id && entries.some(entry => entry.intersectionRatio >= .5)) {
-        seen.current = id;
-        count("viewed");
+      if (!document.hidden && !seen.current.has(exposure) && entries.some(entry => entry.intersectionRatio >= .5)) {
+        seen.current.add(exposure);
+        count("viewed",band);
         observer.disconnect();
       }
     }, {threshold:.5});
     const target = node.current;
     const watch = () => {
       observer.disconnect();
-      if (!document.hidden && seen.current !== id) observer.observe(target);
+      if (!document.hidden && !seen.current.has(exposure)) observer.observe(target);
     };
     watch();
     document.addEventListener("visibilitychange",watch);
     return () => { observer.disconnect(); document.removeEventListener("visibilitychange",watch); };
-  },[eligible,id]);
+  },[eligible,exposure,band]);
   return (
     <Card className="group p-4 transition-shadow hover:shadow-md sm:p-5">
       <div ref={node} className="flex items-start gap-3 sm:gap-4">
