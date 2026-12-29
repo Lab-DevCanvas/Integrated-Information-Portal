@@ -87,6 +87,7 @@ export function ProfileMenu() {
                 {account.nickname ?? "회원"}
               </p>
               <p className="truncate text-xs text-slate-500 dark:text-slate-400">{account.email ?? "이메일 미제공"}</p>
+              {account.role === "OPERATOR" && <Link href="/admin/recommendations" onClick={() => setOpen(false)} className="mt-2 block text-sm font-semibold text-indigo-600 dark:text-indigo-300">추천 통계</Link>}
               <Link
                 href="/profile/edit"
                 onClick={() => setOpen(false)}

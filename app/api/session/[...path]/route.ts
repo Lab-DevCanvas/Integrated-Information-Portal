@@ -8,6 +8,7 @@ const METHODS: Record<string, string[]> = {
   "accounts/me/home": ["GET"],
   "accounts/me/profile": ["GET", "PUT", "DELETE"],
   "accounts/me/fit-counts": ["POST"],
+  "accounts/fit-stats": ["GET"],
   "accounts/me/fit-history": ["GET", "POST"],
   "accounts/me/workspace": ["GET", "PUT"],
 };
