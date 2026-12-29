@@ -3,7 +3,14 @@ import { useState, useEffect } from "react";
 import Link from "next/link";
 import { useAuth } from "@/components/auth/AuthProvider";
 import { accountRequest } from "@/lib/auth/client";
-import { bandRows, totals, rate, type Day } from "@/lib/account/fitStats";
+import {
+  coverageSummary,
+  type Coverage,
+  bandRows,
+  totals,
+  rate,
+  type Day,
+} from "@/lib/account/fitStats";
 
 const format = (n: number) => n.toLocaleString("ko-KR");
 const panel =
@@ -25,6 +32,7 @@ function Dashboard() {
   const [range, setRange] = useState(7);
   const [metric, setMetric] = useState<keyof typeof metrics>("viewed");
   const [version, setVersion] = useState(0);
+  const [coverage, setCoverage] = useState<Coverage | null>(null);
   const [result, setResult] = useState<Day[] | null>();
   useEffect(() => {
     const controller = new AbortController();
@@ -32,6 +40,7 @@ function Dashboard() {
     accountRequest("/accounts/fit-stats", { signal })
       .then((r) => r.json())
       .then((data) => {
+        if (!signal.aborted) setCoverage(data.coverage ?? null);
         if (!signal.aborted)
           setResult(data.days?.length === 30 ? data.days : null);
       })
@@ -101,6 +110,7 @@ function Dashboard() {
               </div>
             ))}
           </div>
+          <VectorStatus data={coverage} />
           <Experiment days={days} />
           <BandTable days={days} />
           <div className={panel}>
@@ -321,6 +331,106 @@ function Experiment({ days }: { days: Day[] }) {
       <p className="mt-2 text-xs text-slate-500">
         그룹이 기록된 노출만 집계합니다. 같은 계정의 반복 노출이 포함되며 이
         수치만으로 통계적 유의성을 판단할 수 없습니다.
+      </p>
+    </section>
+  );
+}
+
+function VectorStatus({ data }: { data: Coverage | null }) {
+  if (!data)
+    return (
+      <section className={panel}>
+        <h2 className="font-bold">벡터 생성률</h2>
+        <p>첫 색인 점검을 기다리고 있습니다.</p>
+      </section>
+    );
+  const sum = coverageSummary(data.sources);
+  const rows = [...data.sources].sort(
+    (a, b) => b.dead + b.missing + b.pending - (a.dead + a.missing + a.pending),
+  );
+  return (
+    <section className={panel}>
+      <div className="flex flex-wrap justify-between gap-2">
+        <h2 className="font-bold text-lg">벡터 생성률</h2>
+        <span className="text-sm text-slate-500">
+          최근 점검{" "}
+          {new Date(data.checked_at).toLocaleString("ko-KR", {
+            timeZone: "Asia/Seoul",
+          })}{" "}
+          KST
+        </span>
+      </div>
+      <div className="mt-4 flex flex-wrap items-baseline gap-3">
+        <strong className="text-3xl text-indigo-600 dark:text-indigo-300">
+          {sum.percent}
+        </strong>
+        <span>
+          {format(sum.indexed)} / {format(sum.total)}건
+        </span>
+      </div>
+      <div className="my-3 h-2 rounded-full bg-slate-200">
+        <div
+          className="h-full rounded-full bg-indigo-500"
+          style={{ width: sum.total ? sum.percent : "0%" }}
+        />
+      </div>
+      <p>
+        대기 {format(sum.pending)} · 재시도 소진 {sum.dead} · 기타 미색인{" "}
+        {sum.missing}
+      </p>
+      <p className="mt-2 text-sm">
+        점검일 임베딩 요청 예약 {format(data.used)} / {format(data.limit)}건{" "}
+        {data.used >= data.limit ? "· 한도 소진" : ""}
+      </p>
+      {sum.dead + sum.missing > 0 && (
+        <p className="mt-2 text-amber-700 dark:text-amber-300">
+          대기열 밖 미색인 공고 {sum.dead + sum.missing}건을 확인해 주세요.
+        </p>
+      )}
+      <details className="mt-4">
+        <summary className="cursor-pointer font-medium">출처별 현황</summary>
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[580px] text-right text-sm">
+            <thead>
+              <tr>
+                {[
+                  "출처",
+                  "대상",
+                  "생성",
+                  "생성률",
+                  "대기",
+                  "재시도 소진",
+                  "기타 미색인",
+                ].map((x) => (
+                  <th className="py-2 first:text-left" key={x}>
+                    {x}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((r) => {
+                const row = coverageSummary([r]);
+                return (
+                  <tr key={r.source} className="border-t border-slate-200">
+                    <th className="py-2 text-left">{r.source}</th>
+                    <td>{row.total}</td>
+                    <td>{row.indexed}</td>
+                    <td>{row.percent}</td>
+                    <td>{row.pending}</td>
+                    <td>{row.dead}</td>
+                    <td>{row.missing}</td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      </details>
+      <p className="mt-3 text-xs text-slate-500">
+        선택 기간과 무관한 최근 색인 시점 기준입니다. 마감되지 않은 공개 공고 중
+        벡터가 하나 이상 있는 비율입니다. 공고 하나에 여러 임베딩 요청이 필요할
+        수 있습니다.
       </p>
     </section>
   );

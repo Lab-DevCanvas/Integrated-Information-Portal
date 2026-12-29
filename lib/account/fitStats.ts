@@ -40,3 +40,30 @@ export function bandRows(days: Day[]) {
     })
     .reverse();
 }
+
+export type SourceCoverage = {
+  source: string;
+  indexed: number;
+  pending: number;
+  dead: number;
+  missing: number;
+};
+export type Coverage = {
+  checked_at: string;
+  used: number;
+  limit: number;
+  sources: SourceCoverage[];
+};
+export function coverageSummary(rows: SourceCoverage[]) {
+  const sum = rows.reduce(
+    (a, r) => ({
+      indexed: a.indexed + r.indexed,
+      pending: a.pending + r.pending,
+      dead: a.dead + r.dead,
+      missing: a.missing + r.missing,
+    }),
+    { indexed: 0, pending: 0, dead: 0, missing: 0 },
+  );
+  const total = sum.indexed + sum.pending + sum.dead + sum.missing;
+  return { ...sum, total, percent: rate(sum.indexed, total) };
+}

@@ -32,3 +32,12 @@ it("includes 100, separates boundaries and excludes legacy counts", () => {
   expect(result[1]).toMatchObject({ band: "80", viewed: 4, clicked: 2 });
   expect(result[0].viewed).toBe(0);
 });
+import { coverageSummary } from "./fitStats";
+it("counts queued, dead and untracked targets exactly once", () => {
+  expect(coverageSummary([]).percent).toBe("—");
+  expect(
+    coverageSummary([
+      { source: "a", indexed: 7, pending: 1, dead: 1, missing: 1 },
+    ]),
+  ).toMatchObject({ percent: "70.0%", total: 10 });
+});
