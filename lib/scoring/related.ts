@@ -47,7 +47,7 @@ export function diversify<
       if (
         !next.fit ||
         next.age?.failed ||
-        head.fit.percent - next.fit.percent > 5
+        head.fit.percent !== next.fit.percent
       )
         break;
       if (!repeats(next)) {
